@@ -1,0 +1,45 @@
+<?xml version="1.0"?>
+<config xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="urn:magento:framework:ObjectManager/etc/config.xsd">
+    <type name="Magento\Framework\Console\CommandList">
+        <arguments>
+            <argument name="commands" xsi:type="array">
+                <item name="kramkit_profit_margin_report" xsi:type="object">KramKit\ProfitMarginReports\Console\Command\ReportCommand</item>
+                <item name="kramkit_profit_priorities" xsi:type="object">KramKit\ProfitMarginReports\Console\Command\PrioritiesCommand</item>
+                <item name="kramkit_profit_jobs" xsi:type="object">KramKit\ProfitMarginReports\Console\Command\JobsCommand</item>
+                <item name="kramkit_profit_corrections" xsi:type="object">KramKit\ProfitMarginReports\Console\Command\CorrectionsCommand</item>
+                <item name="kramkit_profit_book" xsi:type="object">KramKit\ProfitMarginReports\Console\Command\BookCommand</item>
+                <item name="kramkit_profit_sync" xsi:type="object">KramKit\ProfitMarginReports\Console\Command\SyncCommand</item>
+                <item name="kramkit_profit_check_api" xsi:type="object">KramKit\ProfitMarginReports\Console\Command\CheckApiCommand</item>
+                <item name="kramkit_profit_statement" xsi:type="object">KramKit\ProfitMarginReports\Console\Command\StatementCommand</item>
+                <item name="kramkit_profit_costs" xsi:type="object">KramKit\ProfitMarginReports\Console\Command\CostsCommand</item>
+            </argument>
+        </arguments>
+    </type>
+    <type name="KramKit\ProfitMarginReports\Model\Sync\Feed">
+        <arguments>
+            <argument name="providers" xsi:type="array">
+                <item name="stripe" xsi:type="object">KramKit\ProfitMarginReports\Model\Sync\Provider\Stripe</item>
+                <item name="paypal" xsi:type="object">KramKit\ProfitMarginReports\Model\Sync\Provider\PayPal</item>
+                <item name="shippo" xsi:type="object">KramKit\ProfitMarginReports\Model\Sync\Provider\Shippo</item>
+                <item name="easypost" xsi:type="object">KramKit\ProfitMarginReports\Model\Sync\Provider\EasyPost</item>
+                <item name="google_ads" xsi:type="object">KramKit\ProfitMarginReports\Model\Sync\Provider\GoogleAds</item>
+                <item name="meta_ads" xsi:type="object">KramKit\ProfitMarginReports\Model\Sync\Provider\MetaAds</item>
+            </argument>
+        </arguments>
+    </type>
+    <type name="KramKit\ProfitMarginReports\Controller\Adminhtml\Report\Export">
+        <arguments>
+            <argument name="storeAccess" xsi:type="object">KramKit\ProfitMarginReports\Model\Access\StoreAccess</argument>
+        </arguments>
+    </type>
+    <type name="KramKit\ProfitMarginReports\Controller\Adminhtml\Costs\Preview">
+        <arguments>
+            <argument name="storeAccess" xsi:type="object">KramKit\ProfitMarginReports\Model\Access\StoreAccess</argument>
+        </arguments>
+    </type>
+    <type name="KramKit\ProfitMarginReports\Controller\Adminhtml\Costs\Apply">
+        <arguments>
+            <argument name="storeAccess" xsi:type="object">KramKit\ProfitMarginReports\Model\Access\StoreAccess</argument>
+        </arguments>
+    </type>
+</config>

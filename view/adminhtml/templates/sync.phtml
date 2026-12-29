@@ -1,0 +1,357 @@
+<?php
+/** @var \KramKit\ProfitMarginReports\Block\Adminhtml\Sync $block */
+/** @var \Magento\Framework\Escaper $escaper */
+$screen = $block->screen();
+if (!empty($screen['error'])): ?>
+    <div role="alert" class="message message-error"><?= $escaper->escapeHtml($screen['error']) ?></div>
+    <?php return; ?>
+<?php endif;
+?>
+<div class="kk-sync">
+    <header class="kk-sync-header">
+        <div>
+            <h2><?= $escaper->escapeHtml(__('Cost synchronization')) ?></h2>
+            <p><?= $escaper->escapeHtml(__('Review recorded provider evidence and reconciliation results.')) ?></p>
+        </div>
+        <nav aria-label="<?= $escaper->escapeHtmlAttr(__('Related pages')) ?>">
+            <a href="<?= $escaper->escapeUrl($block->relatedUrl('report')) ?>">
+                <?= $escaper->escapeHtml(__('Profit report')) ?>
+            </a>
+            <?php if ($screen['can_import']): ?>
+                <a href="<?= $escaper->escapeUrl($block->relatedUrl('costs')) ?>">
+                    <?= $escaper->escapeHtml(__('Actual costs')) ?>
+                </a>
+            <?php endif ?>
+        </nav>
+    </header>
+
+    <section class="kk-sync-panel" aria-labelledby="kk-sync-filters">
+        <h3 id="kk-sync-filters"><?= $escaper->escapeHtml(__('Connection and date')) ?></h3>
+        <form method="get" action="<?= $escaper->escapeUrl($block->filterUrl()) ?>" class="kk-sync-filters">
+            <label for="kk-sync-store">
+                <?= $escaper->escapeHtml(__('Store view')) ?>
+                <select id="kk-sync-store" name="store_id" class="admin__control-select">
+                    <?php foreach ($screen['stores'] as $id => $store): ?>
+                        <option value="<?= (int)$id ?>" <?= (int)$id === $screen['store_id'] ? 'selected' : '' ?>>
+                            <?= $escaper->escapeHtml($store->getName() . ' · ' . $store->getCode()) ?>
+                        </option>
+                    <?php endforeach ?>
+                </select>
+            </label>
+            <label for="kk-sync-provider">
+                <?= $escaper->escapeHtml(__('Provider')) ?>
+                <select id="kk-sync-provider" name="provider" class="admin__control-select">
+                    <?php foreach ($screen['providers'] as $key => $label): ?>
+                        <option value="<?= $escaper->escapeHtmlAttr($key) ?>"
+                            <?= $key === $screen['provider'] ? 'selected' : '' ?>>
+                            <?= $escaper->escapeHtml($label) ?>
+                        </option>
+                    <?php endforeach ?>
+                </select>
+            </label>
+            <label for="kk-sync-day">
+                <?= $escaper->escapeHtml(__('Day')) ?>
+                <input id="kk-sync-day" class="admin__control-text" type="date" name="day"
+                       value="<?= $escaper->escapeHtmlAttr($screen['day']) ?>">
+            </label>
+            <button type="submit" class="action-primary"><?= $escaper->escapeHtml(__('Show results')) ?></button>
+        </form>
+        <p class="kk-sync-note">
+            <?php if (!$screen['enabled']): ?>
+                <?= $escaper->escapeHtml(__(
+                    'This connection is currently disabled. Historical evidence remains available.'
+                )) ?>
+            <?php elseif ($screen['automatic']): ?>
+                <?= $escaper->escapeHtml(__('Connection enabled. Automatic synchronization is on.')) ?>
+            <?php else: ?>
+                <?= $escaper->escapeHtml(__('Connection enabled. Automatic synchronization is off.')) ?>
+            <?php endif ?>
+        </p>
+    </section>
+
+    <?php $check = $screen['statement']; ?>
+    <details class="kk-sync-panel kk-statement" <?= $check ? 'open' : '' ?>>
+        <summary><?= $escaper->escapeHtml(__('Compare a provider statement')) ?></summary>
+        <p><?= $escaper->escapeHtml(__(
+            'Compare costs for %1 in %2. Use the same account, currency and date basis as the provider.',
+            $screen['providers'][$screen['provider']],
+            ($screen['stores'][$screen['store_id']] ?? null)?->getName() ?? ''
+        )) ?></p>
+        <p><?= $escaper->escapeHtml(__('Only pasted dates are checked. No costs are posted or refreshed.')) ?></p>
+        <form method="post" action="<?= $escaper->escapeUrl($block->filterUrl()) ?>">
+            <?= /* @noEscape */ $block->getBlockHtml('formkey') ?>
+            <input type="hidden" name="store_id" value="<?= (int)$screen['store_id'] ?>">
+            <input type="hidden" name="provider" value="<?= $escaper->escapeHtmlAttr($screen['provider']) ?>">
+            <label for="kk-statement">
+                <?= $escaper->escapeHtml(__('Paste day,currency,amount for daily totals or '
+                    . 'day,currency,amount,external_id for individual transactions.')) ?>
+            </label>
+            <textarea class="admin__control-textarea" required id="kk-statement" name="statement"
+                      rows="4" maxlength="65536" autocomplete="off" spellcheck="false"
+                      placeholder="day,currency,amount&#10;2026-01-15,EUR,3.750000"></textarea>
+            <p><?= $escaper->escapeHtml(__(
+                'Enter positive costs and negative credits. Admin accepts up to 31 dates, 500 rows and 64 KiB.'
+            )) ?></p>
+            <button type="submit" class="action-secondary"><?= $escaper->escapeHtml(__('Compare statement')) ?></button>
+        </form>
+        <?php if (isset($check['error'])): ?>
+            <p class="message message-error error" role="alert"><?= $escaper->escapeHtml($check['error']) ?></p>
+        <?php elseif (($check['mode'] ?? '') === 'transactions'): ?>
+            <h3 role="status"><?= $escaper->escapeHtml($check['state'] === 'balanced'
+                ? __('Statement transactions match') : __('Statement transactions need review')) ?></h3>
+            <p><?= $escaper->escapeHtml(__('A dash means missing data. Failed days can show prior evidence.')) ?></p>
+            <?php foreach ($check['days'] as $date): ?>
+                <section class="kk-statement-day">
+                    <h4><a href="<?= $escaper->escapeUrl($block->statusUrl(
+                        $screen['store_id'],
+                        $screen['provider'],
+                        $date['day']
+                    )) ?>"><?= $escaper->escapeHtml($date['day']) ?></a></h4>
+                    <p><?= $escaper->escapeHtml(__(
+                        'API %1 · Held %2',
+                        $date['journal_state'],
+                        $date['held_count'] ?? '—'
+                    )) ?></p>
+                    <?php if ($date['issues']): ?>
+                        <ul>
+                            <?php foreach ($date['issues'] as $issue): ?>
+                                <li><?= $escaper->escapeHtml($block->statementIssue($issue)) ?></li>
+                            <?php endforeach ?>
+                        </ul>
+                    <?php endif ?>
+                    <div class="kk-sync-table">
+                        <table class="data-grid">
+                            <thead><tr>
+                                <?php foreach ([__('Provider event ID'), __('Statement'), __('Journal'),
+                                    __('Variances'), __('Status'), __('Document targets')] as $label): ?>
+                                    <th scope="col"><?= $escaper->escapeHtml($label) ?></th>
+                                <?php endforeach ?>
+                            </tr></thead>
+                            <tbody>
+                            <?php foreach ($date['events'] as $event): ?>
+                                <tr>
+                                    <td><?= $escaper->escapeHtml($event['external_id']) ?></td>
+                                    <td>
+                                        <?= $event['statement'] === null ? '—' : $escaper->escapeHtml(
+                                            $event['statement_currency'] . ' ' . $event['statement']
+                                        ) ?>
+                                        <small><?= $escaper->escapeHtml($event['statement_day'] ?? '') ?></small>
+                                    </td>
+                                    <td>
+                                        <?php if ($event['journal_day'] === null): ?>—<?php else: ?>
+                                            <a href="<?= $escaper->escapeUrl($block->statusUrl(
+                                                $screen['store_id'],
+                                                $screen['provider'],
+                                                $event['journal_day']
+                                            )) ?>"><?= $escaper->escapeHtml($event['journal_day']) ?></a>
+                                            <?= $escaper->escapeHtml($event['journal_currency']) ?>
+                                            <small>
+                                                <?= $escaper->escapeHtml(__('Observed %1', $event['observed'])) ?>
+                                            </small>
+                                            <small>
+                                                <?= $escaper->escapeHtml(__('Posted %1', $event['posted'])) ?>
+                                            </small>
+                                        <?php endif ?>
+                                    </td>
+                                    <td>
+                                        <?php foreach ([
+                                            'statement_observed_variance' => __('Statement − observed'),
+                                            'observed_posted_variance' => __('Observed − posted'),
+                                            'statement_posted_variance' => __('Statement − posted'),
+                                        ] as $field => $label): ?>
+                                            <small><?= $escaper->escapeHtml($label) ?>
+                                                <?= $escaper->escapeHtml($event[$field] ?? '—') ?></small>
+                                        <?php endforeach ?>
+                                    </td>
+                                    <td>
+                                        <?php if ($event['issues']): ?>
+                                            <ul>
+                                                <?php foreach ($event['issues'] as $issue): ?>
+                                                    <li><?= $escaper->escapeHtml($block->statementIssue($issue)) ?></li>
+                                                <?php endforeach ?>
+                                            </ul>
+                                            <?= $escaper->escapeHtml($event['reason'] ?? '') ?>
+                                        <?php else: ?>
+                                            <?= $escaper->escapeHtml(__('Matched')) ?>
+                                        <?php endif ?>
+                                    </td>
+                                    <td>
+                                        <?php if (!$event['targets']): ?>—<?php else: ?>
+                                            <small>
+                                                <?= $escaper->escapeHtml($event['kind'] . ' · ' . $event['rule']) ?>
+                                            </small>
+                                            <ul>
+                                                <?php foreach ($event['targets'] as $target): ?>
+                                                    <li>
+                                                        <?= $escaper->escapeHtml(
+                                                            $target['document'] . ' · ' . $target['amount']
+                                                        ) ?>
+                                                    </li>
+                                                <?php endforeach ?>
+                                            </ul>
+                                            <?php if ($event['target_count'] > count($event['targets'])): ?>
+                                                <small><?= $escaper->escapeHtml(__(
+                                                    'Showing %1 of %2 targets',
+                                                    count($event['targets']),
+                                                    $event['target_count']
+                                                )) ?></small>
+                                            <?php endif ?>
+                                        <?php endif ?>
+                                    </td>
+                                </tr>
+                            <?php endforeach ?>
+                            </tbody>
+                        </table>
+                    </div>
+                </section>
+            <?php endforeach ?>
+        <?php elseif ($check): ?>
+            <h3 role="status"><?= $escaper->escapeHtml($check['state'] === 'balanced'
+                ? __('Statement totals match') : __('Statement needs review')) ?></h3>
+            <p><?= $escaper->escapeHtml(__('A dash means missing data. Failed days can show prior totals.')) ?></p>
+            <div class="kk-sync-table">
+                <table class="data-grid">
+                    <thead><tr>
+                        <?php foreach ([__('Day'), __('Status'), __('Currency'), __('Statement'), __('Observed'),
+                            __('Posted'), __('Statement − observed'), __('Observed − posted'),
+                            __('Statement − posted')] as $label): ?>
+                            <th scope="col"><?= $escaper->escapeHtml($label) ?></th>
+                        <?php endforeach ?>
+                    </tr></thead>
+                    <tbody>
+                    <?php foreach ($check['days'] as $date): ?>
+                        <?php foreach ($date['currencies'] as $line): ?>
+                            <tr>
+                                <td><a href="<?= $escaper->escapeUrl($block->statusUrl(
+                                    $screen['store_id'],
+                                    $screen['provider'],
+                                    $date['day']
+                                )) ?>"><?= $escaper->escapeHtml($date['day']) ?></a></td>
+                                <td>
+                                    <?= $escaper->escapeHtml($date['state'] === 'balanced'
+                                        ? __('Matched') : __('Review')) ?>
+                                    <small><?= $escaper->escapeHtml(__(
+                                        'API %1 · Held %2',
+                                        $date['journal_state'],
+                                        $date['held_count'] ?? '—'
+                                    )) ?></small>
+                                </td>
+                                <td><?= $escaper->escapeHtml($line['currency']) ?></td>
+                                <?php foreach (['statement', 'observed', 'posted', 'statement_observed_variance',
+                                    'observed_posted_variance', 'statement_posted_variance'] as $key): ?>
+                                    <td><?= $escaper->escapeHtml($line[$key] ?? '—') ?></td>
+                                <?php endforeach ?>
+                            </tr>
+                        <?php endforeach ?>
+                    <?php endforeach ?>
+                    </tbody>
+                </table>
+            </div>
+        <?php endif ?>
+    </details>
+
+    <section class="kk-sync-panel" aria-labelledby="kk-sync-checkpoints">
+        <h3 id="kk-sync-checkpoints"><?= $escaper->escapeHtml(__('Day checkpoints')) ?></h3>
+        <p><?= $escaper->escapeHtml(__('Select a day to inspect its recorded events and held reasons.')) ?></p>
+        <?php if (!$screen['days']): ?>
+            <p class="kk-sync-note"><?= $escaper->escapeHtml(__('No checkpoints found for this selection.')) ?></p>
+        <?php else: ?>
+            <div class="kk-sync-table">
+                <table class="data-grid">
+                    <thead>
+                        <tr>
+                            <?php foreach ([__('Day'), __('State'), __('Events'), __('Held'), __('Currency'),
+                                __('Observed'), __('Posted'), __('Variance'), __('Last checked (UTC)')] as $heading): ?>
+                                <th scope="col"><?= $escaper->escapeHtml($heading) ?></th>
+                            <?php endforeach ?>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <?php foreach ($screen['days'] as $row): ?>
+                            <?php
+                            $day = (string)($row['report_day'] ?? '');
+                            $totals = $row['totals'] ?? [];
+                            $totals = $totals ?: ['' => []];
+                            ?>
+                            <?php foreach ($totals as $currency => $amounts): ?>
+                                <tr>
+                                    <td>
+                                        <a href="<?= $escaper->escapeUrl($block->statusUrl(
+                                            $screen['store_id'],
+                                            $screen['provider'],
+                                            $day
+                                        )) ?>"><?= $escaper->escapeHtml($day) ?></a>
+                                    </td>
+                                    <td><?= $escaper->escapeHtml((string)($row['state'] ?? '')) ?></td>
+                                    <td><?= (int)($row['event_count'] ?? 0) ?></td>
+                                    <td><?= (int)($row['held_count'] ?? 0) ?></td>
+                                    <td><?= $escaper->escapeHtml((string)$currency) ?></td>
+                                    <td><?= $escaper->escapeHtml((string)($amounts['observed'] ?? '')) ?></td>
+                                    <td><?= $escaper->escapeHtml((string)($amounts['posted'] ?? '')) ?></td>
+                                    <td><?= $escaper->escapeHtml((string)($amounts['variance'] ?? '')) ?></td>
+                                    <td><?= $escaper->escapeHtml((string)($row['checked_at'] ?? '')) ?></td>
+                                </tr>
+                            <?php endforeach ?>
+                        <?php endforeach ?>
+                    </tbody>
+                </table>
+            </div>
+        <?php endif ?>
+    </section>
+
+    <?php if ($screen['day'] !== ''): ?>
+        <section class="kk-sync-panel" aria-labelledby="kk-sync-evidence">
+            <a href="<?= $escaper->escapeUrl($block->statusUrl(
+                $screen['store_id'],
+                $screen['provider']
+            )) ?>"><?= $escaper->escapeHtml(__('Show recent checkpoints')) ?></a>
+            <h3 id="kk-sync-evidence">
+                <?= $escaper->escapeHtml(__('Event evidence for %1', $screen['day'])) ?>
+            </h3>
+            <?php if (!$screen['events']): ?>
+                <p class="kk-sync-note"><?= $escaper->escapeHtml(__('No events recorded for this day.')) ?></p>
+            <?php else: ?>
+                <p><?= $escaper->escapeHtml(__('Recorded events')) ?> <?= count($screen['events']) ?></p>
+                <div class="kk-sync-table">
+                    <table class="data-grid">
+                        <thead>
+                            <tr>
+                                <?php $headings = [
+                                    __('Source ID'), __('Category'), __('Document type'), __('Currency'),
+                                    __('Observed'), __('Posted'), __('Rule'), __('Held reason'), __('Targets')
+                                ]; ?>
+                                <?php foreach ($headings as $heading): ?>
+                                    <th scope="col"><?= $escaper->escapeHtml($heading) ?></th>
+                                <?php endforeach ?>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <?php foreach ($screen['events'] as $event): ?>
+                                <tr>
+                                    <?php foreach (['external_id', 'category', 'kind', 'currency', 'observed', 'posted',
+                                        'rule', 'reason'] as $field): ?>
+                                        <td><?= $escaper->escapeHtml((string)($event[$field] ?? '')) ?></td>
+                                    <?php endforeach ?>
+                                    <td>
+                                        <?php if (empty($event['targets'])): ?>
+                                            <?= $escaper->escapeHtml(__('None')) ?>
+                                        <?php else: ?>
+                                            <ul>
+                                                <?php foreach ($event['targets'] as $target): ?>
+                                                    <li>
+                                                        <?= $escaper->escapeHtml((string)($target['document'] ?? '')) ?>
+                                                        · <?= $escaper->escapeHtml((string)($target['amount'] ?? '')) ?>
+                                                    </li>
+                                                <?php endforeach ?>
+                                            </ul>
+                                        <?php endif ?>
+                                    </td>
+                                </tr>
+                            <?php endforeach ?>
+                        </tbody>
+                    </table>
+                </div>
+            <?php endif ?>
+        </section>
+    <?php endif ?>
+</div>

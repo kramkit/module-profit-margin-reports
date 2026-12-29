@@ -1,0 +1,21 @@
+<?xml version="1.0"?>
+<config xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="urn:magento:framework:Acl/etc/acl.xsd">
+    <acl>
+        <resources>
+            <resource id="Magento_Backend::admin">
+                <resource id="Magento_Reports::report">
+                    <resource id="Magento_Reports::salesroot">
+                        <resource id="KramKit_ProfitMarginReports::view" title="View costs and profit for permitted store views" translate="title" sortOrder="65"/>
+                        <resource id="KramKit_ProfitMarginReports::export" title="Export cost and profit reports" translate="title" sortOrder="66"/>
+                        <resource id="KramKit_ProfitMarginReports::import" title="Enter and preview actual costs" translate="title" sortOrder="67"/>
+                        <resource id="KramKit_ProfitMarginReports::approve" title="Approve cost entries and corrections" translate="title" sortOrder="68"/>
+                        <resource id="KramKit_ProfitMarginReports::sync" title="View cost synchronization evidence" translate="title" sortOrder="69"/>
+                        <resource id="KramKit_ProfitMarginReports::correct" title="Approve historical unit costs" translate="title" sortOrder="70"/>
+                        <resource id="KramKit_ProfitMarginReports::close" title="Approve and close financial periods" translate="title" sortOrder="71"/>
+                        <resource id="KramKit_ProfitMarginReports::build" title="Queue financial reports and refreshes" translate="title" sortOrder="72"/>
+                    </resource>
+                </resource>
+            </resource>
+        </resources>
+    </acl>
+</config>

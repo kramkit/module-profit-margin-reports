@@ -1,0 +1,7 @@
+type,document,order,shipment,transaction,category,amount,currency,source,reference,revision,allocation,line,date,action
+invoice,INV-100,,,,shipping,6,EUR,carrier,parcel-001,1,weight,,2026-12-29,post
+invoice,INV-100,,,,payment,3,EUR,psp,capture-001,1,sales,,2026-12-29,post
+invoice,INV-100,,,,advertising,5,EUR,media,campaign-001,1,sales,,2026-12-29,post
+creditmemo,CM-100,,,,payment,-1,EUR,psp,refund-001,1,sales,,2026-12-29,post
+creditmemo,CM-100,,,,returns,4,EUR,warehouse,return-001,1,qty,,2026-12-29,post
+creditmemo,CM-100,,,,recovery,0.5,EUR,warehouse,receipt-001,1,sales,9,2026-12-29,post

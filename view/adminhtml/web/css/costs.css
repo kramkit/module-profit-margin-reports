@@ -1,0 +1,63 @@
+.kkcost {
+    max-width: 1200px;
+}
+.kkcost .kkcost-intro,
+.kkcost .kkcost-actions {
+    align-items: center;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    justify-content: space-between;
+}
+.kkcost .kkcost-intro h2,
+.kkcost .kkcost-panel h2 {
+    font-size: 2rem;
+    margin: 0 0 8px;
+}
+.kkcost .kkcost-panel {
+    background: #fff;
+    border: 1px solid #d5d5d5;
+    margin: 20px 0;
+    padding: 20px;
+}
+.kkcost .kkcost-fields {
+    display: grid;
+    gap: 16px 20px;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    margin: 16px 0;
+}
+.kkcost .kkcost-fields label,
+.kkcost .kkcost-csv label {
+    display: block;
+    font-weight: 600;
+}
+.kkcost .kkcost-fields input,
+.kkcost .kkcost-fields select,
+.kkcost .kkcost-csv textarea {
+    box-sizing: border-box;
+    display: block;
+    margin-top: 5px;
+    width: 100%;
+}
+.kkcost .kkcost-csv {
+    grid-column: 1 / -1;
+}
+.kkcost .kkcost-csv code {
+    display: block;
+    margin: 10px 0;
+    overflow-wrap: anywhere;
+}
+.kkcost .kkcost-table {
+    overflow-x: auto;
+}
+.kkcost .kkcost-help {
+    margin: 16px 0;
+}
+.kkcost .kkcost-help summary {
+    cursor: pointer;
+    font-weight: 600;
+}
+.kkcost .kkcost-actions {
+    justify-content: flex-start;
+    margin-top: 14px;
+}

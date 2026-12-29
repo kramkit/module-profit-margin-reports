@@ -1,0 +1,488 @@
+<?php
+/** @var \KramKit\ProfitMarginReports\Block\Adminhtml\Overview $block */
+/** @var \Magento\Framework\Escaper $escaper */
+$screen = $block->screen();
+$filters = $screen['filters'];
+$groups = [
+    'sku' => __('SKU'), 'order' => __('Order'), 'day' => __('Day'), 'line' => __('Document line'),
+    'issues' => __('Missing cost evidence'), 'loss' => __('Loss-making invoice lines'),
+    'previous' => __('Previous period by SKU'), 'year' => __('Previous year by SKU')
+];
+$policies = [
+    'reverse' => __('Assume full recovery'), 'retain' => __('Assume full write-off'),
+    'actual' => __('Use recorded recovery')
+];
+$detail = in_array($filters['group'], ['line', 'issues', 'loss'], true);
+$scenario = ($screen['data']['target'] ?? '') !== '';
+$reverse = $filters['returns'] === 'reverse';
+$otherPolicy = ['returns' => $reverse ? 'retain' : 'reverse'] + $filters;
+$selectors = ['group' => [__('View'), $groups], 'returns' => [__('Refund cost'), $policies]];
+$kpis = [
+    'net' => __('Net sales'), 'cogs' => __('COGS'), 'profit' => __('Gross profit'),
+    'margin' => __('Gross margin'), 'coverage' => __('Cost coverage'),
+    'contribution' => __('Contribution'), 'contribution_margin' => __('Contribution margin')
+];
+$layers = [
+    'shipping_income' => __('Customer shipping'), 'adjustments' => __('Refund adjustments'),
+    'revenue' => __('Adjusted revenue'), 'shipping_cost' => __('Delivery costs'),
+    'payment_cost' => __('Payment fees'), 'returns_cost' => __('Return costs'),
+    'after_fulfillment' => __('Before advertising'), 'advertising_cost' => __('Advertising costs')
+];
+$columns = [
+    'units' => __('Net units'), 'sales' => __('Invoiced'), 'refunds' => __('Credited'),
+    'net' => __('Net sales'), 'cogs' => __('COGS'), 'profit' => __('Gross profit'), 'margin' => __('Margin'),
+    'contribution' => __('Contribution'), 'contribution_margin' => __('Contribution %')
+];
+$headings = [
+    $groups[$filters['group']] ?? __('Group'),
+    ...($detail ? [__('Order / SKU'), __('Line calculation')] : []),
+    ...($scenario ? [__('At target margin')] : []),
+    ...array_values($columns),
+    __('Cost evidence')
+];
+$display = static function (string $field, ?string $number) use ($block): string {
+    $percent = $number !== null && in_array($field, ['margin', 'coverage', 'contribution_margin'], true);
+    return $block->amount($number) . ($percent ? '%' : '');
+};
+?>
+<div class="kkpm">
+    <form class="kkpm-controls" action="<?= $escaper->escapeUrl($block->reportUrl()) ?>" method="get">
+        <label><?= $escaper->escapeHtml(__('Store view')) ?>
+            <select name="store_id" class="admin__control-select" required>
+                <?php foreach ($screen['stores'] as $id => $store): ?>
+                    <option value="<?= (int)$id ?>" <?= (string)$id === $filters['store_id'] ? 'selected' : '' ?>>
+                        <?= $escaper->escapeHtml($store->getName() . ' · ' . $store->getCode()) ?>
+                    </option>
+                <?php endforeach ?>
+            </select>
+        </label>
+        <?php foreach (['from' => __('From'), 'to' => __('Through')] as $field => $label): ?>
+            <label><?= $escaper->escapeHtml($label) ?>
+                <input type="date" class="admin__control-text" required name="<?= $escaper->escapeHtmlAttr($field) ?>"
+                       value="<?= $escaper->escapeHtmlAttr($filters[$field]) ?>">
+            </label>
+        <?php endforeach ?>
+        <?php foreach ($selectors as $field => [$label, $choices]): ?>
+            <label><?= $escaper->escapeHtml($label) ?>
+                <select name="<?= $escaper->escapeHtmlAttr($field) ?>" class="admin__control-select">
+                    <?php foreach ($choices as $value => $choice): ?>
+                        <option value="<?= $escaper->escapeHtmlAttr($value) ?>"
+                                <?= $filters[$field] === $value ? 'selected' : '' ?>>
+                            <?= $escaper->escapeHtml($choice) ?>
+                        </option>
+                    <?php endforeach ?>
+                </select>
+            </label>
+        <?php endforeach ?>
+        <?php foreach (['sku' => __('Exact SKU'), 'order' => __('Order number')] as $field => $label): ?>
+            <label><?= $escaper->escapeHtml($label) ?>
+                <input class="admin__control-text" name="<?= $escaper->escapeHtmlAttr($field) ?>"
+                       value="<?= $escaper->escapeHtmlAttr($filters[$field]) ?>"
+                       maxlength="<?= $field === 'sku' ? 255 : 50 ?>">
+            </label>
+        <?php endforeach ?>
+        <label><?= $escaper->escapeHtml(__('Target contribution margin (%)')) ?>
+            <input type="number" name="target" min="0" max="99.99" step="0.01" class="admin__control-text"
+                   placeholder="<?= $escaper->escapeHtmlAttr(__('Optional')) ?>"
+                   value="<?= $escaper->escapeHtmlAttr($filters['target']) ?>">
+        </label>
+        <div class="kkpm-actions">
+            <button type="submit" class="action-primary"><?= $escaper->escapeHtml(__('Run report')) ?></button>
+            <a href="<?= $escaper->escapeUrl($block->reportUrl()) ?>"><?= $escaper->escapeHtml(__('Reset')) ?></a>
+        </div>
+    </form>
+    <p class="kkpm-scope">
+        <a href="<?= $escaper->escapeUrl($block->bookUrl($filters['store_id'])) ?>">
+            <?= $escaper->escapeHtml(__('Open financial periods')) ?>
+        </a>
+        <?= $escaper->escapeHtml(__('Review indexed reports for large stores and approved closing balances.')) ?>
+    </p>
+    <?php if (isset($screen['error'])): ?>
+        <p class="message message-error error" role="alert"><?= $escaper->escapeHtml($screen['error']) ?></p>
+    <?php else: ?>
+        <nav class="kkpm-views" aria-label="<?= $escaper->escapeHtmlAttr(__('Profit review')) ?>">
+            <?php foreach (['sku', 'previous', 'year', 'issues', 'loss'] as $mode): ?>
+                <a href="<?= $escaper->escapeUrl($block->reportUrl(['group' => $mode] + $filters)) ?>"
+                    <?= $filters['group'] === $mode ? 'aria-current="page"' : '' ?>>
+                    <?= $escaper->escapeHtml($mode === 'sku' ? __('By SKU') : $groups[$mode]) ?>
+                </a>
+            <?php endforeach ?>
+        </nav>
+        <?php if ($filters['group'] === 'issues'): ?>
+            <p><?= $escaper->escapeHtml(__('Only lines with missing evidence, largest absolute revenue first.')) ?></p>
+        <?php elseif ($filters['group'] === 'loss'): ?>
+            <p><?= $escaper->escapeHtml(__('Only invoice items with complete costs and negative contribution.')) ?></p>
+        <?php endif ?>
+        <?php if ($screen['data']['provider_review']): ?>
+            <div class="kkpm-warning" role="status">
+                <?= $escaper->escapeHtml(__('Some provider days need review or failed to refresh.')) ?>
+                <?= $escaper->escapeHtml(__('Totals include posted costs only. Check other dates for late charges.')) ?>
+            </div>
+        <?php endif ?>
+        <p class="kkpm-scope">
+            <?= $escaper->escapeHtml(__(
+                'Paid invoices and refunded credit memos by creation date in %1.',
+                $screen['data']['timezone']
+            )) ?>
+            <?= $escaper->escapeHtml(__('Excludes sales tax and overhead. Costs follow the matched document date.')) ?>
+        </p>
+        <?php if ($scenario): ?>
+            <p class="kkpm-scope">
+                <?= $escaper->escapeHtml(__('The scenario holds quantities and recorded costs fixed.')) ?>
+                <?= $escaper->escapeHtml(__('Amounts apply to the whole row. Catalog prices stay unchanged.')) ?>
+            </p>
+        <?php endif ?>
+        <details class="kkpm-method">
+            <summary><?= $escaper->escapeHtml(__('How are profit and margin calculated?')) ?></summary>
+            <p>
+                <?= $escaper->escapeHtml(__('Start with the tax-exclusive subtotal and subtract the discount.')) ?>
+                <?= $escaper->escapeHtml(__('Add discount tax compensation and deduct credited merchandise.')) ?>
+            </p>
+            <p>
+                <?= $escaper->escapeHtml(__('Gross profit equals net sales less the cost of goods sold (COGS).')) ?>
+                <?= $escaper->escapeHtml(__('Divide total profit by positive net sales for margin.')) ?>
+                <?= $escaper->escapeHtml(__('A dash means the result is unavailable.')) ?>
+            </p>
+            <p>
+                <?= $escaper->escapeHtml(__('Full recovery reverses all credited COGS. A write-off keeps all COGS.')) ?>
+                <?= $escaper->escapeHtml(__('Recorded recovery reverses cost only for the units you confirm.')) ?>
+                <?= $escaper->escapeHtml(__('The selection changes only this report.')) ?>
+            </p>
+            <p>
+                <?= $escaper->escapeHtml(__('Cost coverage counts lines with a resolved cost treatment.')) ?>
+                <?= $escaper->escapeHtml(__('Review missing, zero or negative costs and unresolved bundles.')) ?>
+            </p>
+            <p>
+                <?= $escaper->escapeHtml(__('Add net customer shipping and refund adjustments to gross profit.')) ?>
+                <?= $escaper->escapeHtml(__('Subtract delivery, payment and return costs, then advertising.')) ?>
+                <?= $escaper->escapeHtml(__('Divide contribution by positive adjusted revenue for its margin.')) ?>
+                <?= $escaper->escapeHtml(__('Expense totals show recorded amounts only. Credits reduce costs.')) ?>
+            </p>
+        </details>
+        <div class="kkpm-actions">
+            <?php if ($syncUrl = $block->syncUrl($filters, $screen['issue'])): ?>
+                <a class="action-secondary" href="<?= $escaper->escapeUrl($syncUrl) ?>">
+                    <?= $escaper->escapeHtml(__('Review API costs')) ?>
+                </a>
+            <?php endif ?>
+            <?php if ($costUrl = $block->costsUrl($filters)): ?>
+                <a class="action-secondary" href="<?= $escaper->escapeUrl($costUrl) ?>">
+                    <?= $escaper->escapeHtml(__('Enter or import actual costs')) ?>
+                </a>
+            <?php endif ?>
+            <?php if ($screen['data']['currencies'] && ($download = $block->exportUrl($filters))): ?>
+                <a class="action-secondary" href="<?= $escaper->escapeUrl($download) ?>">
+                    <?= $escaper->escapeHtml(__('Export all matching rows (CSV)')) ?>
+                </a>
+            <?php endif ?>
+        </div>
+        <?php if (!$screen['data']['currencies']): ?>
+            <p class="message message-notice notice">
+                <?= $escaper->escapeHtml(__('No matching documents. Check the period, store and filters.')) ?>
+            </p>
+        <?php endif ?>
+        <?php foreach ($screen['data']['currencies'] as $currency => $dataset): ?>
+            <?php
+            $totals = $dataset['totals'];
+            $count = count($dataset['rows']);
+            $size = $block::PAGE_SIZE;
+            $page = $block->page($currency, $count);
+            $offset = ($page - 1) * $size;
+            ?>
+            <section class="kkpm-report">
+                <?php if (isset($screen['data']['baseline'])): ?>
+                    <?= /* @noEscape */ $block->comparisonHtml(
+                        $filters,
+                        $screen['data']['baseline'],
+                        $currency,
+                        $dataset,
+                        $offset
+                    ) ?>
+                <?php else: ?>
+                    <h2><?= $escaper->escapeHtml(__('%1 · Profit and contribution', $currency)) ?></h2>
+                    <dl class="kkpm-kpis">
+                        <?php foreach ($kpis as $field => $label): ?>
+                            <div>
+                                <dt><?= $escaper->escapeHtml($label) ?></dt>
+                                <dd><?= $escaper->escapeHtml($display($field, $totals[$field])) ?></dd>
+                            </div>
+                        <?php endforeach ?>
+                    </dl>
+                    <dl class="kkpm-layers">
+                        <?php foreach ($layers as $field => $label): ?>
+                            <div>
+                                <dt><?= $escaper->escapeHtml($label) ?></dt>
+                                <dd><?= $escaper->escapeHtml($display($field, $totals[$field])) ?></dd>
+                            </div>
+                        <?php endforeach ?>
+                    </dl>
+                    <?php if ($scenario): ?>
+                        <div class="kkpm-target">
+                            <strong><?= $escaper->escapeHtml(__(
+                                'Target margin %1%',
+                                $screen['data']['target']
+                            )) ?></strong>
+                            <span><?= $escaper->escapeHtml($block->scenario($totals)) ?></span>
+                            <?php if ($totals['target_revenue'] !== null): ?>
+                                <span><?= $escaper->escapeHtml(__(
+                                    'Break-even revenue %1',
+                                    $block->amount($totals['break_even_revenue'])
+                                )) ?></span>
+                                <span><?= $escaper->escapeHtml(__(
+                                    'Revenue at target %1',
+                                    $block->amount($totals['target_revenue'])
+                                )) ?></span>
+                            <?php endif ?>
+                        </div>
+                    <?php endif ?>
+                    <?php if ($totals['unsettled']): ?>
+                        <div class="kkpm-warning" role="status">
+                            <strong><?= $escaper->escapeHtml(__(
+                                'Incomplete costs on %1 lines. Missing inputs include %2.',
+                                $totals['unsettled'],
+                                $block->gaps($totals['missing_costs'])
+                            )) ?></strong>
+                            <?= $escaper->escapeHtml(__('Only recorded amounts appear. Enter zero to confirm none.')) ?>
+                            <?php if (!$detail): ?>
+                                <?php $linesUrl = $block->reportUrl(['group' => 'line'] + $filters) ?>
+                                <a href="<?= $escaper->escapeUrl($linesUrl) ?>">
+                                    <?= $escaper->escapeHtml(__('Review document lines')) ?>
+                                </a>
+                            <?php endif ?>
+                        </div>
+                    <?php endif ?>
+                    <p>
+                        <?= $escaper->escapeHtml(__(
+                            'Invoiced %1 · Credited %2 · %3 report lines',
+                            $block->amount($totals['sales']),
+                            $block->amount($totals['refunds']),
+                            $totals['lines']
+                        )) ?>
+                    </p>
+                    <?php if ($totals['credit_lines'] > 0): ?>
+                        <p class="kkpm-scenario">
+                            <?= $escaper->escapeHtml($totals['credit_cost'] === null
+                                ? __('Some credited costs are unknown. The effect of recovery is uncertain.')
+                                : __(
+                                    'Full recovery versus a write-off changes profit by %1 %2.',
+                                    $currency,
+                                    $block->amount($totals['credit_cost'])
+                                )) ?>
+                            <a href="<?= $escaper->escapeUrl($block->reportUrl($otherPolicy)) ?>">
+                                <?= $escaper->escapeHtml(
+                                    $reverse ? __('Model a full write-off') : __('Model full recovery')
+                                ) ?>
+                            </a>
+                        </p>
+                    <?php endif ?>
+                    <?php if ($totals['missing']): ?>
+                        <div class="kkpm-warning" role="status">
+                            <strong>
+                                <?= $escaper->escapeHtml(__(
+                                    'Review %1 lines before using total profit.',
+                                    $totals['missing']
+                                )) ?>
+                            </strong>
+                            <?= $escaper->escapeHtml(__(
+                                'Unresolved sales and credits total %1 in absolute value.',
+                                $block->amount($totals['exposure'])
+                            )) ?>
+                            <?php if ($totals['value_coverage'] !== null): ?>
+                                <?= $escaper->escapeHtml(__(
+                                    'Cost coverage by absolute value is %1%.',
+                                    $totals['value_coverage']
+                                )) ?>
+                            <?php endif ?>
+                            <?php if ($totals['lines'] > $totals['missing']): ?>
+                                <?= $escaper->escapeHtml(__(
+                                    'Profit on covered lines only is %1.',
+                                    $block->amount($totals['covered_profit'])
+                                )) ?>
+                            <?php endif ?>
+                            <?php if (!$detail): ?>
+                                <?php $detailsUrl = $block->reportUrl(['group' => 'line'] + $filters) ?>
+                                <a href="<?= $escaper->escapeUrl($detailsUrl) ?>">
+                                    <?= $escaper->escapeHtml(__('View document lines')) ?>
+                                </a>
+                            <?php endif ?>
+                        </div>
+                    <?php endif ?>
+                    <div class="kkpm-scroll" tabindex="0" role="region"
+                         aria-label="<?= $escaper->escapeHtmlAttr(__('Results in %1', $currency)) ?>">
+                        <table class="data-grid">
+                            <caption>
+                                <?= $escaper->escapeHtml(__(
+                                    '%1 · Rows %2–%3 of %4',
+                                    $groups[$filters['group']],
+                                    $offset + 1,
+                                    min($page * $size, $count),
+                                    $count
+                                )) ?>
+                            </caption>
+                            <thead>
+                                <tr>
+                                    <?php foreach ($headings as $label): ?>
+                                        <th scope="col" class="data-grid-th"><?= $escaper->escapeHtml($label) ?></th>
+                                    <?php endforeach ?>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <?php foreach (array_slice($dataset['rows'], $offset, $size) as $row): ?>
+                                    <tr>
+                                        <?php if ($detail): ?>
+                                            <?php
+                                            $kind = $row['kind'] === 'invoice' ? __('Invoice') : __('Credit memo');
+                                            $reference = substr($row['document'], strlen($row['kind']));
+                                            $calculation = __(
+                                                '%1 − %2 + %3',
+                                                $block->amount($row['subtotal']),
+                                                $block->amount($row['discount']),
+                                                $block->amount($row['compensation'])
+                                            );
+                                            $unit = __('Unit cost %1', $block->amount($row['unit_cost']));
+                                            ?>
+                                            <td>
+                                                <?= $escaper->escapeHtml($kind . $reference) ?>
+                                                <small><?= $escaper->escapeHtml($row['date']) ?></small>
+                                                <?php if ($row['row_id']): ?>
+                                                    <small>
+                                                        <?= $escaper->escapeHtml(__('Line ID %1', $row['row_id'])) ?>
+                                                    </small>
+                                                <?php endif ?>
+                                            </td>
+                                            <td>
+                                                <?= $escaper->escapeHtml($row['order']) ?>
+                                                <small><?= $escaper->escapeHtml($row['sku']) ?></small>
+                                                <?php if (isset($row['loss_stage'])): ?>
+                                                    <?php $stage = $block->lossStage($row['loss_stage']) ?>
+                                                    <small class="kkpm-loss">
+                                                        <?= $escaper->escapeHtml($stage) ?>
+                                                    </small>
+                                                <?php endif ?>
+                                            </td>
+                                            <td>
+                                                <?= $escaper->escapeHtml($calculation) ?>
+                                                <small><?= $escaper->escapeHtml($unit) ?></small>
+                                            </td>
+                                        <?php else: ?>
+                                            <?php $trace = $block->traceUrl($filters, $row['key']) ?>
+                                            <td>
+                                                <?php if ($row['key'] === ''): ?>
+                                                    <?= $escaper->escapeHtml(__('Document only')) ?>
+                                                <?php else: ?>
+                                                    <a href="<?= $escaper->escapeUrl($trace) ?>">
+                                                        <?= $escaper->escapeHtml($row['key']) ?>
+                                                    </a>
+                                                <?php endif ?>
+                                            </td>
+                                        <?php endif ?>
+                                        <?php if ($scenario): ?>
+                                            <td>
+                                                <?= $escaper->escapeHtml($block->scenario($row)) ?>
+                                                <?php if ($row['target_revenue'] !== null): ?>
+                                                    <small><?= $escaper->escapeHtml(__(
+                                                        'Break-even %1 · Target %2',
+                                                        $block->amount($row['break_even_revenue']),
+                                                        $block->amount($row['target_revenue'])
+                                                    )) ?></small>
+                                                <?php endif ?>
+                                            </td>
+                                        <?php endif ?>
+                                        <?php foreach ($columns as $field => $label): ?>
+                                            <?php
+                                            $negative = in_array($field, ['profit', 'contribution'], true)
+                                                && str_starts_with((string)$row[$field], '-');
+                                            $value = $display($field, $row[$field]);
+                                            ?>
+                                            <td class="kkpm-number <?= $negative ? 'kkpm-loss' : '' ?>">
+                                                <?= $escaper->escapeHtml($value) ?>
+                                            </td>
+                                        <?php endforeach ?>
+                                        <td>
+                                            <?php $known = $row['lines'] - $row['missing']; ?>
+                                            <?= $escaper->escapeHtml($detail
+                                                ? $block->evidence($row)
+                                                : __('%1 of %2 lines', $known, $row['lines'])) ?>
+                                            <?php if ($row['unsettled']): ?>
+                                                <small>
+                                                    <?= $escaper->escapeHtml(
+                                                        __('Missing %1', $block->gaps($row['missing_costs']))
+                                                    ) ?>
+                                                </small>
+                                            <?php endif ?>
+                                        </td>
+                                    </tr>
+                                    <?php if ($detail): ?>
+                                        <tr>
+                                            <td colspan="<?= count($headings) ?>" class="kkpm-trail">
+                                                <div class="kkpm-actions">
+                                                    <details class="kkpm-method">
+                                                        <summary>
+                                                            <?= $escaper->escapeHtml(
+                                                                __('Cost history (%1)', count($row['cost_events']))
+                                                            ) ?>
+                                                        </summary>
+                                                        <?php foreach ($layers as $field => $label): ?>
+                                                            <span>
+                                                                <?= $escaper->escapeHtml(
+                                                                    $label . ' ' . $block->amount($row[$field])
+                                                                ) ?>
+                                                            </span>
+                                                        <?php endforeach ?>
+                                                        <?php if (isset($row['original_source'])): ?>
+                                                            <p><?= $escaper->escapeHtml(__(
+                                                                'Original unit cost %1 · %2',
+                                                                $block->amount($row['original_unit_cost']),
+                                                                $row['original_reason'] ?: $row['original_source']
+                                                            )) ?></p>
+                                                        <?php endif ?>
+                                                        <?php foreach ($row['cost_events'] as $event): ?>
+                                                            <p>
+                                                                <?= $escaper->escapeHtml($block->event($event)) ?>
+                                                                <?= $escaper->escapeHtml($event['note'] ?? '') ?>
+                                                            </p>
+                                                        <?php endforeach ?>
+                                                    </details>
+                                                    <?php if ($entryUrl = $block->costsUrl($filters, $row)): ?>
+                                                        <a href="<?= $escaper->escapeUrl($entryUrl) ?>">
+                                                            <?= $escaper->escapeHtml(__('Add cost')) ?>
+                                                        </a>
+                                                        <?php if ($row['row_id']): ?>
+                                                            <?php $url = $block->costsUrl($filters, $row, unit: true) ?>
+                                                            <a href="<?= $escaper->escapeUrl($url) ?>">
+                                                                <?= $escaper->escapeHtml(__('Correct unit cost')) ?>
+                                                            </a>
+                                                        <?php endif ?>
+                                                        <?php if ($row['kind'] === 'creditmemo' && $row['row_id']): ?>
+                                                            <?php $returnUrl = $block->costsUrl($filters, $row, true) ?>
+                                                            <a href="<?= $escaper->escapeUrl($returnUrl) ?>">
+                                                                <?= $escaper->escapeHtml(__('Record recovery')) ?>
+                                                            </a>
+                                                        <?php endif ?>
+                                                    <?php endif ?>
+                                                </div>
+                                            </td>
+                                        </tr>
+                                    <?php endif ?>
+                                <?php endforeach ?>
+                            </tbody>
+                        </table>
+                    </div>
+                <?php endif ?>
+                <?php if ($count > $size): ?>
+                    <nav class="kkpm-actions"
+                         aria-label="<?= $escaper->escapeHtmlAttr(__('%1 result pages', $currency)) ?>">
+                        <?php foreach ([-1 => __('Previous'), 1 => __('Next')] as $direction => $label): ?>
+                            <?php if ($page + $direction > 0 && ($page + $direction - 1) * $size < $count): ?>
+                                <?php $target = ['page_' . $currency => $page + $direction] + $filters ?>
+                                <a href="<?= $escaper->escapeUrl($block->reportUrl($target)) ?>">
+                                    <?= $escaper->escapeHtml($label) ?>
+                                </a>
+                            <?php endif ?>
+                        <?php endforeach ?>
+                    </nav>
+                <?php endif ?>
+            </section>
+        <?php endforeach ?>
+    <?php endif ?>
+</div>

@@ -1,0 +1,277 @@
+<?php
+/** @var \KramKit\ProfitMarginReports\Block\Adminhtml\Costs $block */
+/** @var \Magento\Framework\Escaper $escaper */
+$screen = $block->screen();
+if (!empty($screen['error'])): ?>
+    <div role="alert" class="message message-error"><?= $escaper->escapeHtml($screen['error']) ?></div>
+    <?php return; ?>
+<?php endif;
+$entry = $screen['entry'];
+$choices = [
+    'type' => ['invoice' => __('Invoice'), 'creditmemo' => __('Credit memo')],
+    'category' => [
+        'shipping' => __('Shipping'),
+        'payment' => __('Payment'),
+        'advertising' => __('Advertising'),
+        'returns' => __('Returns'),
+        'recovery' => __('Recovered quantity'),
+        'unit_cost' => __('Historical unit cost')
+    ],
+    'allocation' => [
+        'sales' => __('Sales / unit cost'), 'qty' => __('Quantity'), 'weight' => __('Weight'),
+        'free' => __('Confirm zero unit cost')
+    ],
+    'action' => ['post' => __('Post'), 'void' => __('Void')]
+];
+$fields = [
+    'type' => __('Document type'),
+    'document' => __('Document number'),
+    'order' => __('Order number'),
+    'shipment' => __('Shipment number'),
+    'transaction' => __('Transaction identifier'),
+    'category' => __('Cost category'),
+    'amount' => __('Amount or recovered quantity'),
+    'currency' => __('Base currency'),
+    'source' => __('Source'),
+    'reference' => __('External reference'),
+    'revision' => __('Revision'),
+    'allocation' => __('Allocation'),
+    'line' => __('Document row ID'),
+    'date' => __('Effective date'),
+    'action' => __('Action'),
+    'note' => __('Evidence or reason')
+];
+$hasApproval = $screen['token'] !== '' && !empty($screen['result']['valid']);
+$detailFields = [
+    'type' => __('Document type'),
+    'document' => __('Document number'),
+    'order' => __('Order number'),
+    'shipment' => __('Shipment number'),
+    'transaction' => __('Transaction identifier'),
+    'revision' => __('Revision'),
+    'allocation' => __('Allocation'),
+    'line' => __('Document row ID'),
+    'date' => __('Effective date'),
+    'action' => __('Action'),
+    'note' => __('Evidence or reason')
+];
+?>
+<div class="kkcost">
+    <?php if ($entry['category'] === 'unit_cost' || !$screen['result']): ?>
+        <p class="kkcost-note">
+            <?= $escaper->escapeHtml(__('Use the historical cost per unit for one financial line.')) ?>
+            <?= $escaper->escapeHtml(__('Enter its row ID and a reason. Keep the reference for revisions.')) ?>
+            <?= $escaper->escapeHtml(__('Choose Confirm zero unit cost only for verified free items.')) ?>
+        </p>
+    <?php endif ?>
+    <div class="kkcost-intro">
+        <div>
+            <h2><?= $escaper->escapeHtml(__('Actual cost ledger')) ?></h2>
+            <p><?= $escaper->escapeHtml(__(
+                'Enter actual costs against sales documents, then review the matched records before applying them.'
+            )) ?></p>
+        </div>
+        <a href="<?= $escaper->escapeUrl($block->reportUrl()) ?>">
+            <?= $escaper->escapeHtml(__('Open profit report')) ?>
+        </a>
+    </div>
+
+    <?php if (is_array($screen['result'])): ?>
+        <section class="kkcost-panel" aria-labelledby="kkcost-preview-title">
+            <h2 id="kkcost-preview-title"><?= $escaper->escapeHtml(__('Cost preview')) ?></h2>
+            <p>
+                <?= $escaper->escapeHtml(__('Store view')) ?>
+                <?= $escaper->escapeHtml($screen['stores'][$screen['store_id']]->getName()) ?>
+            </p>
+            <?php if (!$hasApproval): ?>
+                <p class="message message-error error" role="alert">
+                    <?= $escaper->escapeHtml(__(
+                        'This batch cannot be applied. Review the messages and correct the entries.'
+                    )) ?>
+                </p>
+            <?php endif ?>
+            <div class="kkcost-table">
+                <table class="data-grid">
+                    <thead>
+                    <tr>
+                        <?php
+                        $headings = [
+                            __('Row'), __('Document'), __('Category'), __('Amount'), __('Currency'),
+                            __('Source / reference'), __('Result')
+                        ];
+                        ?>
+                        <?php foreach ($headings as $heading): ?>
+                            <th scope="col"><?= $escaper->escapeHtml($heading) ?></th>
+                        <?php endforeach ?>
+                    </tr>
+                    </thead>
+                    <tbody>
+                    <?php foreach ($screen['result']['rows'] ?? [] as $index => $row): ?>
+                        <tr>
+                            <td><?= $escaper->escapeHtml((string)($row['row'] ?? '')) ?></td>
+                            <td><?= $escaper->escapeHtml((string)($row['document'] ?? '')) ?></td>
+                            <td><?= $escaper->escapeHtml((string)($row['category'] ?? '')) ?></td>
+                            <td>
+                                <?= $escaper->escapeHtml((string)($row['amount'] ?? '')) ?>
+                                <?php if (isset($row['line_snapshot'])): ?>
+                                    <small><?= $escaper->escapeHtml(__(
+                                        '%1 · %2 units · Unit cost %3 → %4',
+                                        $row['line_snapshot']['sku'],
+                                        $row['line_snapshot']['qty'],
+                                        $row['unit_before'] ?? __('Unknown'),
+                                        $row['unit_after'] ?? __('Unknown')
+                                    )) ?></small>
+                                    <small><?= $escaper->escapeHtml($row['note']) ?></small>
+                                <?php elseif (isset($row['previous_amount'])): ?>
+                                    <small>
+                                        <?= $escaper->escapeHtml(__('Previous amount %1', $row['previous_amount'])) ?>
+                                    </small>
+                                <?php endif ?>
+                            </td>
+                            <td><?= $escaper->escapeHtml((string)($row['currency'] ?? '')) ?></td>
+                            <td>
+                                <?= $escaper->escapeHtml(
+                                    (string)($row['source'] ?? '') . ' / ' . (string)($row['reference'] ?? '')
+                                ) ?>
+                            </td>
+                            <td>
+                                <strong><?= $escaper->escapeHtml((string)($row['status'] ?? '')) ?></strong>
+                                <?= $escaper->escapeHtml((string)($row['message'] ?? '')) ?>
+                                <details>
+                                    <summary><?= $escaper->escapeHtml(__('Entry details')) ?></summary>
+                                    <dl>
+                                        <?php foreach ($detailFields as $field => $label): ?>
+                                            <?php $value = $screen['rows'][$index][$field] ?? ''; ?>
+                                            <?php if ($value !== ''): ?>
+                                                <dt><?= $escaper->escapeHtml($label) ?></dt>
+                                                <dd><?= $escaper->escapeHtml((string)$value) ?></dd>
+                                            <?php endif ?>
+                                        <?php endforeach ?>
+                                    </dl>
+                                </details>
+                            </td>
+                        </tr>
+                    <?php endforeach ?>
+                    </tbody>
+                </table>
+            </div>
+            <?php if ($hasApproval): ?>
+                <p><?= $escaper->escapeHtml(__(
+                    'Approval applies the saved preview. Editing requires a new preview.'
+                )) ?></p>
+                <div class="kkcost-actions">
+                    <?php if ($screen['can_approve']): ?>
+                        <form method="post" action="<?= $escaper->escapeUrl($block->actionUrl('apply')) ?>">
+                            <?= /* @noEscape */ $block->getBlockHtml('formkey') ?>
+                            <input type="hidden" name="token" value="<?= $escaper->escapeHtmlAttr($screen['token']) ?>">
+                            <input type="hidden" name="store_id" value="<?= (int)$screen['store_id'] ?>">
+                            <button class="action-primary" type="submit">
+                                <?= $escaper->escapeHtml(__('Apply preview')) ?>
+                            </button>
+                        </form>
+                    <?php else: ?>
+                        <p><?= $escaper->escapeHtml(__('Approval permission is required to apply this preview.')) ?></p>
+                    <?php endif ?>
+                    <form method="post" action="<?= $escaper->escapeUrl($block->actionUrl('preview')) ?>">
+                        <?= /* @noEscape */ $block->getBlockHtml('formkey') ?>
+                        <input type="hidden" name="mode" value="edit">
+                        <input type="hidden" name="token" value="<?= $escaper->escapeHtmlAttr($screen['token']) ?>">
+                        <button type="submit"><?= $escaper->escapeHtml(__('Edit entries')) ?></button>
+                    </form>
+                </div>
+            <?php endif ?>
+        </section>
+    <?php endif ?>
+
+    <?php if (!$hasApproval): ?>
+        <details class="kkcost-help">
+            <summary><?= $escaper->escapeHtml(__('Entry requirements')) ?></summary>
+            <p><?= $escaper->escapeHtml(__(
+                'Provide at least one document, order, shipment or transaction identifier.'
+            )) ?></p>
+            <p><?= $escaper->escapeHtml(__(
+                'Use the historical base currency and a unique source and reference pair.'
+            )) ?></p>
+            <p><?= $escaper->escapeHtml(__(
+                'Use a higher revision to correct a previously posted reference. A void requires an amount of zero.'
+            )) ?></p>
+            <p><?= $escaper->escapeHtml(__(
+                'Enter expenses as positive values, rebates as negative values and confirmed no charge as zero.'
+            )) ?></p>
+            <p><?= $escaper->escapeHtml(__(
+                'Leave the row ID blank to allocate across the document. For a direct cost, enter its line ID.'
+            )) ?></p>
+            <p><?= $escaper->escapeHtml(__(
+                'Recovery requires a credit memo row ID. Use up to four decimal places.'
+            )) ?></p>
+        </details>
+        <?php foreach (['single' => __('Manual entry'), 'csv' => __('Paste CSV')] as $mode => $title): ?>
+            <section class="kkcost-panel" aria-labelledby="kkcost-<?= $escaper->escapeHtmlAttr($mode) ?>-title">
+                <h2 id="kkcost-<?= $escaper->escapeHtmlAttr($mode) ?>-title"><?= $escaper->escapeHtml($title) ?></h2>
+                <form method="post" action="<?= $escaper->escapeUrl($block->actionUrl('preview')) ?>">
+                    <?= /* @noEscape */ $block->getBlockHtml('formkey') ?>
+                    <input type="hidden" name="mode" value="<?= $escaper->escapeHtmlAttr($mode) ?>">
+                    <div class="kkcost-fields">
+                        <label for="kkcost-<?= $escaper->escapeHtmlAttr($mode) ?>-store">
+                            <?= $escaper->escapeHtml(__('Store view')) ?>
+                            <select class="admin__control-select" required name="store_id"
+                                    id="kkcost-<?= $escaper->escapeHtmlAttr($mode) ?>-store">
+                                <?php foreach ($screen['stores'] as $id => $store): ?>
+                                    <option value="<?= (int)$id ?>"
+                                        <?= (int)$id === $screen['store_id'] ? 'selected' : '' ?>>
+                                        <?= $escaper->escapeHtml($store->getName() . ' · ' . $store->getCode()) ?>
+                                    </option>
+                                <?php endforeach ?>
+                            </select>
+                        </label>
+                        <?php if ($mode === 'single'): ?>
+                            <?php foreach ($fields as $field => $label): ?>
+                                <label for="kkcost-entry-<?= $escaper->escapeHtmlAttr($field) ?>">
+                                    <?= $escaper->escapeHtml($label) ?>
+                                    <?php if (isset($choices[$field])): ?>
+                                        <select class="admin__control-select"
+                                                name="entry[<?= $escaper->escapeHtmlAttr($field) ?>]"
+                                                id="kkcost-entry-<?= $escaper->escapeHtmlAttr($field) ?>">
+                                            <?php foreach ($choices[$field] as $value => $option): ?>
+                                                <option value="<?= $escaper->escapeHtmlAttr($value) ?>"
+                                                    <?= $entry[$field] === $value ? 'selected' : '' ?>>
+                                                    <?= $escaper->escapeHtml($option) ?>
+                                                </option>
+                                            <?php endforeach ?>
+                                        </select>
+                                    <?php else: ?>
+                                        <input class="admin__control-text"
+                                               name="entry[<?= $escaper->escapeHtmlAttr($field) ?>]"
+                                               id="kkcost-entry-<?= $escaper->escapeHtmlAttr($field) ?>"
+                                               type="<?= $field === 'date' ? 'date' : 'text' ?>"
+                                               maxlength="1024" value="<?= $escaper->escapeHtmlAttr($entry[$field]) ?>"
+                                               <?= in_array(
+                                                   $field,
+                                                   ['amount', 'currency', 'source', 'reference', 'date'],
+                                                   true
+                                               ) ? 'required' : '' ?>>
+                                    <?php endif ?>
+                                </label>
+                            <?php endforeach ?>
+                        <?php else: ?>
+                            <div class="kkcost-csv">
+                                <p><?= $escaper->escapeHtml(__(
+                                    'Paste UTF-8 CSV with this header. Use up to 50 rows and 32 KiB here.'
+                                )) ?></p>
+                                <code><?= $escaper->escapeHtml(implode(',', $screen['columns'])) ?></code>
+                                <label for="kkcost-csv"><?= $escaper->escapeHtml(__('CSV data')) ?></label>
+                                <textarea class="admin__control-text" id="kkcost-csv" name="csv"
+                                          rows="8" required><?= $escaper->escapeHtml($screen['csv']) ?></textarea>
+                            </div>
+                        <?php endif ?>
+                    </div>
+                    <div class="kkcost-actions">
+                        <button type="submit" class="action-primary">
+                            <?= $escaper->escapeHtml(__('Preview costs')) ?>
+                        </button>
+                    </div>
+                </form>
+            </section>
+        <?php endforeach ?>
+    <?php endif ?>
+</div>

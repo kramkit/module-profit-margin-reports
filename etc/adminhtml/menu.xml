@@ -1,0 +1,17 @@
+<?xml version="1.0"?>
+<config xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="urn:magento:module:Magento_Backend:etc/menu.xsd">
+    <menu>
+        <add id="KramKit_ProfitMarginReports::report" title="Profit &amp; Margin Reports" translate="title"
+             module="KramKit_ProfitMarginReports" parent="Magento_Reports::report_salesroot" sortOrder="65"
+             action="kkprofit/report/index" resource="KramKit_ProfitMarginReports::view"/>
+        <add id="KramKit_ProfitMarginReports::costs" title="Actual Costs" translate="title"
+             module="KramKit_ProfitMarginReports" parent="Magento_Reports::report_salesroot" sortOrder="66"
+             action="kkprofit/costs/index" resource="KramKit_ProfitMarginReports::import"/>
+        <add id="KramKit_ProfitMarginReports::sync" title="Cost Synchronization" translate="title"
+             module="KramKit_ProfitMarginReports" parent="Magento_Reports::report_salesroot" sortOrder="67"
+             action="kkprofit/sync/index" resource="KramKit_ProfitMarginReports::sync"/>
+        <add id="KramKit_ProfitMarginReports::book" title="Financial Periods" translate="title"
+             module="KramKit_ProfitMarginReports" parent="Magento_Reports::report_salesroot" sortOrder="68"
+             action="kkprofit/book/index" resource="KramKit_ProfitMarginReports::view"/>
+    </menu>
+</config>
