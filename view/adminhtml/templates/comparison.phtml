@@ -1,0 +1,164 @@
+<?php
+/** @var \KramKit\ProfitMarginReports\Block\Adminhtml\Overview $block */
+/** @var \Magento\Framework\Escaper $escaper */
+$view = $block->getData('period_comparison');
+$dataset = $view['dataset'];
+$previous = $view['baseline'];
+$current = $view['filters'];
+$totals = $dataset['totals'];
+$change = $dataset['comparison'];
+$labels = [
+    'volume' => __('Units sold'), 'price' => __('Selling price'), 'discount' => __('Discounts'),
+    'unit_cost' => __('Unit cost'), 'refunds' => __('Refunds less recovered cost'),
+    'shipping_income' => __('Customer shipping'), 'adjustments' => __('Refund adjustments'),
+    'shipping_cost' => __('Delivery costs'), 'payment_cost' => __('Payment fees'),
+    'returns_cost' => __('Return costs'), 'advertising_cost' => __('Advertising')
+];
+$activity = ['new' => __('Current only'), 'previous_only' => __('Previous only'), 'both' => __('Both periods')];
+$effects = $change['drivers'];
+uasort($effects, static fn ($a, $b) => bccomp(ltrim($b, '-'), ltrim($a, '-'), 8));
+$max = ltrim((string)reset($effects), '-');
+$periods = ['previous' => $previous, 'current' => $current];
+?>
+<h2><?= $escaper->escapeHtml(__('%1 · Change in contribution', $view['currency'])) ?></h2>
+<dl class="kkpm-kpis kkpm-compare">
+    <div>
+        <dt><?= $escaper->escapeHtml(__('Previous contribution')) ?></dt>
+        <dd><?= $escaper->escapeHtml($block->amount($change['previous_contribution'])) ?></dd>
+        <small><?= $escaper->escapeHtml(__('%1 to %2', $previous['from'], $previous['to'])) ?></small>
+    </div>
+    <div>
+        <dt><?= $escaper->escapeHtml(__('Current contribution')) ?></dt>
+        <dd><?= $escaper->escapeHtml($block->amount($totals['contribution'])) ?></dd>
+        <small><?= $escaper->escapeHtml(__('%1 to %2', $current['from'], $current['to'])) ?></small>
+    </div>
+    <div>
+        <dt><?= $escaper->escapeHtml(__('Contribution change')) ?></dt>
+        <dd><?= $escaper->escapeHtml($block->signed($change['delta'])) ?></dd>
+        <small><?= $escaper->escapeHtml($activity[$change['activity']]) ?></small>
+    </div>
+    <div>
+        <dt><?= $escaper->escapeHtml(__('Margin change')) ?></dt>
+        <dd><?= $escaper->escapeHtml($block->signed($change['margin_points'])) ?></dd>
+        <small><?= $escaper->escapeHtml(__('Percentage points')) ?></small>
+    </div>
+</dl>
+<?php if (isset($totals['target_status'])): ?>
+    <p class="kkpm-target">
+        <strong><?= $escaper->escapeHtml(__('Current period at %1% margin', $current['target'])) ?></strong>
+        <?= $escaper->escapeHtml($block->scenario($totals)) ?>
+    </p>
+<?php endif ?>
+<?php if ($change['state'] !== 'complete'): ?>
+    <p class="kkpm-warning" role="status">
+        <?= $escaper->escapeHtml($change['state'] === 'review'
+            ? __('Review provider costs before comparing periods.')
+            : __('The total change is unavailable. Check the missing costs on the affected SKUs below.')) ?>
+    </p>
+<?php elseif (bccomp($max, '0', 8) === 0): ?>
+    <p><?= $escaper->escapeHtml(__('All contribution drivers are unchanged in total.')) ?></p>
+<?php else: ?>
+    <h3><?= $escaper->escapeHtml(__('What changed contribution?')) ?></h3>
+    <dl class="kkpm-drivers">
+        <?php foreach ($effects as $name => $impact): ?>
+            <?php if (bccomp($impact, '0', 8) !== 0): ?>
+                <div>
+                    <dt><?= $escaper->escapeHtml($labels[$name]) ?></dt>
+                    <dd class="<?= str_starts_with($impact, '-') ? 'kkpm-negative' : 'kkpm-positive' ?>">
+                        <meter min="0" max="<?= $escaper->escapeHtmlAttr($max) ?>" aria-hidden="true"
+                               value="<?= $escaper->escapeHtmlAttr(ltrim($impact, '-')) ?>"></meter>
+                        <strong><?= $escaper->escapeHtml($block->signed($impact)) ?></strong>
+                    </dd>
+                </div>
+            <?php endif ?>
+        <?php endforeach ?>
+    </dl>
+<?php endif ?>
+<details class="kkpm-method">
+    <summary><?= $escaper->escapeHtml(__('How is the change split?')) ?></summary>
+    <p><?= $escaper->escapeHtml(__('Positive amounts increase contribution. Negative amounts reduce it.')) ?>
+        <?= $escaper->escapeHtml(__('Unit changes use the previous price before discounts and previous unit cost.')) ?>
+        <?= $escaper->escapeHtml(__('Sales without a previous quantity count toward units sold.')) ?>
+        <?= $escaper->escapeHtml(__('Refunds include the cost recovered under the selected refund policy.')) ?>
+        <?= $escaper->escapeHtml(__('Margin changes require positive revenue in both periods.')) ?></p>
+</details>
+<div class="kkpm-scroll">
+    <table class="data-grid kkpm-changes">
+        <caption><?= $escaper->escapeHtml(__(
+            'Showing %1–%2 of %3 SKUs. Missing evidence comes first, then declines.',
+            $view['offset'] + 1,
+            min($view['offset'] + $block::PAGE_SIZE, count($dataset['rows'])),
+            count($dataset['rows'])
+        )) ?></caption>
+        <thead><tr>
+            <?php foreach ([__('SKU'), __('Previous'), __('Current'), __('Change'), __('Margin (pp)'),
+                __('Impact on contribution'), __('Documents')] as $heading): ?>
+                <th class="data-grid-th" scope="col"><?= $escaper->escapeHtml($heading) ?></th>
+            <?php endforeach ?>
+        </tr></thead>
+        <tbody>
+        <?php foreach (array_slice($dataset['rows'], $view['offset'], $block::PAGE_SIZE) as $row): ?>
+            <?php $diff = $row['comparison']; ?>
+            <tr>
+                <td>
+                    <strong><?= $escaper->escapeHtml($row['key'] === '' ? __('Document only') : $row['key']) ?></strong>
+                    <small><?= $escaper->escapeHtml($activity[$diff['activity']]) ?></small>
+                </td>
+                <td class="kkpm-number"><?= $escaper->escapeHtml($block->amount($diff['previous_contribution'])) ?></td>
+                <td class="kkpm-number"><?= $escaper->escapeHtml($block->amount($row['contribution'])) ?></td>
+                <td class="kkpm-number">
+                    <strong><?= $escaper->escapeHtml($block->signed($diff['delta'])) ?></strong>
+                </td>
+                <td class="kkpm-number"><?= $escaper->escapeHtml($block->signed($diff['margin_points'])) ?></td>
+                <td class="kkpm-trail">
+                    <?php if ($diff['state'] === 'complete'): ?>
+                        <details class="kkpm-method">
+                            <summary><?= $escaper->escapeHtml(__('Show breakdown')) ?></summary>
+                            <dl>
+                                <?php foreach ($diff['drivers'] as $name => $amount): ?>
+                                    <div>
+                                        <dt><?= $escaper->escapeHtml($labels[$name]) ?></dt>
+                                        <dd><?= $escaper->escapeHtml($block->signed($amount)) ?></dd>
+                                    </div>
+                                <?php endforeach ?>
+                            </dl>
+                        </details>
+                    <?php elseif ($diff['state'] === 'review'): ?>
+                        <?= $escaper->escapeHtml(__('Review provider costs')) ?>
+                    <?php else: ?>
+                        <?php foreach ($periods as $key => $range): ?>
+                            <?php
+                            $prior = $key === 'previous';
+                            $fields = $prior ? $diff['previous_missing_costs'] : $row['missing_costs'];
+                            $missing = $prior ? $diff['previous_missing'] : $row['missing'];
+                            $gaps = $fields !== '' ? [$block->gaps($fields)] : [];
+                            if ($missing) {
+                                $gaps[] = __('COGS');
+                            }
+                            ?>
+                            <?php if ($gaps): ?>
+                                <small><?= $escaper->escapeHtml($prior
+                                    ? __('Previous · %1', implode(', ', $gaps))
+                                    : __('Current · %1', implode(', ', $gaps))) ?></small>
+                            <?php endif ?>
+                        <?php endforeach ?>
+                    <?php endif ?>
+                </td>
+                <td>
+                    <?php if ($row['key'] !== ''): ?>
+                        <?php foreach ($periods as $key => $range): ?>
+                            <?php $prior = $key === 'previous'; ?>
+                            <?php if ($diff['activity'] !== ($prior ? 'new' : 'previous_only')): ?>
+                                <?php $link = ['group' => 'line', 'sku' => $row['key']] + $range + $current; ?>
+                                <a href="<?= $escaper->escapeUrl($block->reportUrl($link)) ?>">
+                                    <?= $escaper->escapeHtml($prior ? __('Previous') : __('Current')) ?>
+                                </a>
+                            <?php endif ?>
+                        <?php endforeach ?>
+                    <?php endif ?>
+                </td>
+            </tr>
+        <?php endforeach ?>
+        </tbody>
+    </table>
+</div>

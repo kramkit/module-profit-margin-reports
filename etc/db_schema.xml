@@ -1,0 +1,185 @@
+<?xml version="1.0"?>
+<schema xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="urn:magento:framework:Setup/Declaration/Schema/etc/schema.xsd">
+    <table name="kramkit_profit_cost_lock" resource="sales" engine="innodb" comment="Profit cost import serialization">
+        <column xsi:type="smallint" name="store_id" unsigned="true" nullable="false" comment="Store ID"/>
+        <constraint xsi:type="primary" referenceId="PRIMARY"><column name="store_id"/></constraint>
+    </table>
+    <table name="kramkit_profit_cost" resource="sales" engine="innodb" comment="Profit expense and recovery revisions">
+        <column xsi:type="bigint" name="entry_id" unsigned="true" identity="true" nullable="false" comment="Entry ID"/>
+        <column xsi:type="smallint" name="store_id" unsigned="true" nullable="false" comment="Store view"/>
+        <column xsi:type="varchar" name="event_key" length="64" nullable="false" comment="Source and reference identity"/>
+        <column xsi:type="varchar" name="source" length="40" nullable="false" comment="Source system"/>
+        <column xsi:type="varchar" name="reference" length="96" nullable="false" comment="External event reference"/>
+        <column xsi:type="int" name="revision" unsigned="true" nullable="false" comment="Source revision"/>
+        <column xsi:type="varchar" name="action" length="8" nullable="false" comment="Post or void"/>
+        <column xsi:type="varchar" name="category" length="16" nullable="false" comment="Expense category or recovery"/>
+        <column xsi:type="varchar" name="document_type" length="12" nullable="false" comment="Invoice or credit memo"/>
+        <column xsi:type="int" name="document_id" unsigned="true" nullable="false" comment="Financial document ID"/>
+        <column xsi:type="int" name="order_id" unsigned="true" nullable="false" comment="Matched sales order ID"/>
+        <column xsi:type="int" name="line_id" unsigned="true" nullable="false" default="0" comment="Financial line or whole document"/>
+        <column xsi:type="varchar" name="currency" length="3" nullable="false" comment="Order base currency"/>
+        <column xsi:type="decimal" name="amount" scale="4" precision="16" nullable="false" comment="Signed cost or recovered units"/>
+        <column xsi:type="varchar" name="allocation" length="10" nullable="false" comment="Requested distribution"/>
+        <column xsi:type="date" name="cost_date" nullable="false" comment="Source settlement date"/>
+        <column xsi:type="varchar" name="note" length="255" nullable="true" comment="Cost evidence or correction reason"/>
+        <column xsi:type="varchar" name="actor" length="64" nullable="false" comment="Recording operator"/>
+        <column xsi:type="timestamp" name="recorded_at" nullable="false" on_update="false" default="CURRENT_TIMESTAMP" comment="Recorded at UTC"/>
+        <constraint xsi:type="primary" referenceId="PRIMARY"><column name="entry_id"/></constraint>
+        <constraint xsi:type="unique" referenceId="KRAMKIT_PROFIT_COST_STORE_ID_EVENT_KEY_REVISION">
+            <column name="store_id"/><column name="event_key"/><column name="revision"/>
+        </constraint>
+        <index referenceId="KRAMKIT_PROFIT_COST_STORE_ID_DOCUMENT_TYPE_DOCUMENT_ID" indexType="btree">
+            <column name="store_id"/><column name="document_type"/><column name="document_id"/>
+        </index>
+    </table>
+    <table name="kramkit_profit_sync_day" resource="sales" engine="innodb" comment="Provider day checkpoints">
+        <column xsi:type="smallint" name="store_id" unsigned="true" nullable="false" comment="Store view"/>
+        <column xsi:type="varchar" name="provider" length="16" nullable="false" comment="Provider"/>
+        <column xsi:type="date" name="report_day" nullable="false" comment="Provider calendar day"/>
+        <column xsi:type="varchar" name="account_id" length="64" nullable="false" comment="Account binding"/>
+        <column xsi:type="varchar" name="state" length="16" nullable="false" comment="Complete, review or failed"/>
+        <column xsi:type="int" name="event_count" nullable="false" unsigned="true" default="0" comment="Event count"/>
+        <column xsi:type="int" name="held_count" nullable="false" unsigned="true" default="0" comment="Events to review"/>
+        <column xsi:type="text" name="totals" nullable="true" comment="Last reconciled amounts per currency"/>
+        <column xsi:type="timestamp" name="checked_at" nullable="false" on_update="false" default="CURRENT_TIMESTAMP" comment="Last attempt UTC"/>
+        <constraint xsi:type="primary" referenceId="PRIMARY">
+            <column name="store_id"/><column name="provider"/><column name="report_day"/>
+        </constraint>
+    </table>
+    <table name="kramkit_profit_sync_event" resource="sales" engine="innodb" comment="Matched and unresolved provider evidence">
+        <column xsi:type="smallint" name="store_id" unsigned="true" nullable="false" comment="Store view"/>
+        <column xsi:type="varchar" name="provider" length="16" nullable="false" comment="Provider"/>
+        <column xsi:type="varchar" name="event_key" length="64" nullable="false" comment="Case sensitive event identity"/>
+        <column xsi:type="varchar" name="external_id" length="180" nullable="false" comment="Source event ID"/>
+        <column xsi:type="date" name="report_day" nullable="false" comment="Provider calendar day"/>
+        <column xsi:type="varchar" name="category" length="16" nullable="false" comment="Cost category"/>
+        <column xsi:type="varchar" name="kind" length="12" nullable="false" comment="Financial document type"/>
+        <column xsi:type="varchar" name="currency" length="3" nullable="false" comment="Provider currency"/>
+        <column xsi:type="decimal" name="observed" precision="18" scale="6" nullable="false" comment="Last source amount"/>
+        <column xsi:type="decimal" name="posted" precision="16" scale="4" nullable="false" comment="Active ledger amount"/>
+        <column xsi:type="varchar" name="rule" length="24" nullable="false" comment="Attribution rule"/>
+        <column xsi:type="varchar" name="reason" length="255" nullable="false" comment="Unresolved evidence"/>
+        <column xsi:type="mediumtext" name="targets" nullable="false" comment="Document references and shares"/>
+        <constraint xsi:type="primary" referenceId="PRIMARY">
+            <column name="store_id"/><column name="provider"/><column name="event_key"/>
+        </constraint>
+        <index referenceId="KRAMKIT_PROFIT_SYNC_EVENT_STORE_ID_PROVIDER_REPORT_DAY" indexType="btree">
+            <column name="store_id"/><column name="provider"/><column name="report_day"/>
+        </index>
+    </table>
+    <table name="kramkit_profit_edition" resource="sales" engine="innodb" comment="Published profit report versions">
+        <column xsi:type="bigint" name="edition_id" unsigned="true" identity="true" nullable="false" comment="Version"/>
+        <column xsi:type="smallint" name="store_id" unsigned="true" nullable="false" comment="Store view"/>
+        <column xsi:type="date" name="from_day" nullable="false" comment="First local day"/>
+        <column xsi:type="date" name="to_day" nullable="false" comment="Last local day"/>
+        <column xsi:type="varchar" name="timezone" length="80" nullable="false" comment="Store timezone"/>
+        <column xsi:type="bigint" name="parent_id" unsigned="true" nullable="true" comment="Source edition for refresh"/>
+        <column xsi:type="int" name="reused_parts" unsigned="true" nullable="false" default="0" comment="Reused document groups"/>
+        <column xsi:type="int" name="built_parts" unsigned="true" nullable="false" default="0" comment="Computed document groups"/>
+        <column xsi:type="datetime" name="built_at" nullable="false" comment="Source cutoff UTC"/>
+        <column xsi:type="bigint" name="ledger_id" unsigned="true" nullable="false" comment="Last visible cost revision ID"/>
+        <column xsi:type="varchar" name="digest" length="64" nullable="true" comment="Source and policy digest"/>
+        <column xsi:type="varchar" name="state" length="16" nullable="false" comment="Report state"/>
+        <column xsi:type="bigint" name="lines" unsigned="true" nullable="false" default="0" comment="Financial lines"/>
+        <column xsi:type="bigint" name="sku_count" unsigned="true" nullable="false" default="0" comment="SKU currency rows"/>
+        <column xsi:type="mediumtext" name="totals" nullable="true" comment="Frozen currency metrics"/>
+        <column xsi:type="mediumtext" name="required_days" nullable="true" comment="Provider coverage"/>
+        <column xsi:type="datetime" name="closed_at" nullable="true" comment="Approval UTC"/>
+        <column xsi:type="varchar" name="approved_by" length="80" nullable="true" comment="Approving operator"/>
+        <column xsi:type="varchar" name="note" length="255" nullable="true" comment="Close reference"/>
+        <column xsi:type="mediumtext" name="evidence" nullable="true" comment="Frozen statement receipts and policies"/>
+        <constraint xsi:type="primary" referenceId="PRIMARY"><column name="edition_id"/></constraint>
+        <index referenceId="KRAMKIT_PROFIT_EDITION_STORE_ID_EDITION_ID" indexType="btree">
+            <column name="store_id"/><column name="edition_id"/>
+        </index>
+        <index referenceId="KRAMKIT_PROFIT_EDITION_STORE_ID_STATE_FROM_DAY_TO_DAY" indexType="btree">
+            <column name="store_id"/><column name="state"/><column name="from_day"/><column name="to_day"/>
+        </index>
+    </table>
+    <table name="kramkit_profit_balance" resource="sales" engine="innodb" comment="Versioned daily and SKU balances">
+        <column xsi:type="bigint" name="row_id" unsigned="true" identity="true" nullable="false" comment="Paging cursor"/>
+        <column xsi:type="bigint" name="edition_id" unsigned="true" nullable="false" comment="Report version"/>
+        <column xsi:type="varchar" name="kind" length="4" nullable="false" comment="Day or SKU"/>
+        <column xsi:type="varchar" name="bucket_hash" length="64" nullable="false" comment="Case sensitive key"/>
+        <column xsi:type="varchar" name="bucket" length="255" nullable="false" comment="Local day or exact SKU"/>
+        <column xsi:type="varchar" name="currency" length="3" nullable="false" comment="Base currency"/>
+        <column xsi:type="text" name="payload" nullable="false" comment="Exact accumulators and frozen metrics"/>
+        <constraint xsi:type="primary" referenceId="PRIMARY"><column name="row_id"/></constraint>
+        <constraint xsi:type="unique" referenceId="KRAMKIT_PROFIT_BALANCE_EDITION_KIND_HASH_CURRENCY">
+            <column name="edition_id"/><column name="kind"/><column name="bucket_hash"/><column name="currency"/>
+        </constraint>
+        <index referenceId="KRAMKIT_PROFIT_BALANCE_EDITION_ID_KIND_ROW_ID" indexType="btree">
+            <column name="edition_id"/><column name="kind"/><column name="row_id"/>
+        </index>
+    </table>
+    <table name="kramkit_profit_trace" resource="sales" engine="innodb" comment="Frozen financial source blocks">
+        <column xsi:type="bigint" name="edition_id" unsigned="true" nullable="false" comment="Report version"/>
+        <column xsi:type="int" name="sequence_id" unsigned="true" nullable="false" comment="Source block"/>
+        <column xsi:type="mediumblob" name="payload" nullable="false" comment="Compressed source rows"/>
+        <column xsi:type="varchar" name="checksum" length="64" nullable="false" comment="Block digest"/>
+        <constraint xsi:type="primary" referenceId="PRIMARY">
+            <column name="edition_id"/><column name="sequence_id"/>
+        </constraint>
+    </table>
+    <table name="kramkit_profit_receipt" resource="sales" engine="innodb" comment="Matched independent transaction statements">
+        <column xsi:type="smallint" name="store_id" unsigned="true" nullable="false" comment="Store view"/>
+        <column xsi:type="varchar" name="provider" length="16" nullable="false" comment="Provider"/>
+        <column xsi:type="date" name="report_day" nullable="false" comment="Provider day"/>
+        <column xsi:type="varchar" name="fingerprint" length="64" nullable="false" comment="Compared journal evidence"/>
+        <column xsi:type="varchar" name="file_digest" length="64" nullable="false" comment="Source CSV digest"/>
+        <column xsi:type="varchar" name="verified_by" length="80" nullable="false" comment="Reviewer"/>
+        <column xsi:type="datetime" name="verified_at" nullable="false" comment="Review UTC"/>
+        <constraint xsi:type="primary" referenceId="PRIMARY">
+            <column name="store_id"/><column name="provider"/><column name="report_day"/>
+        </constraint>
+    </table>
+    <table name="kramkit_profit_part" resource="sales" engine="innodb" comment="Reusable report calculations">
+        <column xsi:type="bigint" name="edition_id" unsigned="true" nullable="false" comment="Edition"/>
+        <column xsi:type="varchar" name="kind" length="12" nullable="false" comment="Document type"/>
+        <column xsi:type="int" name="first_id" unsigned="true" nullable="false" comment="First document"/>
+        <column xsi:type="varchar" name="signature" length="64" nullable="false" comment="Source inputs"/>
+        <column xsi:type="int" name="first_block" unsigned="true" nullable="false" comment="First evidence block"/>
+        <column xsi:type="int" name="last_block" unsigned="true" nullable="false" comment="Last evidence block"/>
+        <column xsi:type="mediumblob" name="summary" nullable="false" comment="Exact components and evidence"/>
+        <column xsi:type="varchar" name="checksum" length="64" nullable="false" comment="Summary integrity"/>
+        <constraint xsi:type="primary" referenceId="PRIMARY">
+            <column name="edition_id"/><column name="kind"/><column name="first_id"/>
+        </constraint>
+    </table>
+    <table name="kramkit_profit_job" resource="sales" engine="innodb" comment="Queued profit report jobs">
+        <column xsi:type="bigint" name="job_id" unsigned="true" identity="true" nullable="false" comment="Job ID"/>
+        <column xsi:type="smallint" name="store_id" unsigned="true" nullable="false" comment="Store view ID"/>
+        <column xsi:type="varchar" name="operation" length="8" nullable="false" comment="Build, refresh or close"/>
+        <column xsi:type="varchar" name="status" length="12" nullable="false" comment="Job status"/>
+        <column xsi:type="varchar" name="request_key" length="64" nullable="true" comment="Identity of the active request"/>
+        <column xsi:type="text" name="request" nullable="false" comment="Immutable operation parameters"/>
+        <column xsi:type="int" name="attempts" unsigned="true" nullable="false" default="0" comment="Run attempts"/>
+        <column xsi:type="bigint" name="result_id" unsigned="true" nullable="true" comment="Resulting report version"/>
+        <column xsi:type="varchar" name="failure_code" length="24" nullable="true" comment="Safe failure category"/>
+        <column xsi:type="datetime" name="queued_at" nullable="false" comment="Queued at UTC"/>
+        <column xsi:type="datetime" name="started_at" nullable="true" comment="Most recent start UTC"/>
+        <column xsi:type="datetime" name="finished_at" nullable="true" comment="Finished at UTC"/>
+        <constraint xsi:type="primary" referenceId="PRIMARY"><column name="job_id"/></constraint>
+        <constraint xsi:type="unique" referenceId="KRAMKIT_PROFIT_JOB_REQUEST_KEY"><column name="request_key"/></constraint>
+        <index referenceId="KRAMKIT_PROFIT_JOB_STATUS_ID" indexType="btree">
+            <column name="status"/><column name="job_id"/>
+        </index>
+        <index referenceId="KRAMKIT_PROFIT_JOB_STORE_JOB_ID" indexType="btree">
+            <column name="store_id"/><column name="job_id"/>
+        </index>
+    </table>
+    <table name="kramkit_profit_export" resource="sales" engine="innodb" comment="Admin report export receipts">
+        <column xsi:type="bigint" name="export_id" unsigned="true" identity="true" nullable="false" comment="Receipt ID"/>
+        <column xsi:type="smallint" name="store_id" unsigned="true" nullable="false" comment="Store view"/>
+        <column xsi:type="int" name="admin_id" unsigned="true" nullable="false" comment="Administrator"/>
+        <column xsi:type="bigint" name="edition_id" unsigned="true" nullable="true" comment="Snapshot or null for live report"/>
+        <column xsi:type="varchar" name="scope_hash" length="64" nullable="false" comment="Request fingerprint"/>
+        <column xsi:type="varchar" name="file_hash" length="64" nullable="false" comment="Generated CSV fingerprint"/>
+        <column xsi:type="int" name="bytes" unsigned="true" nullable="false" comment="Generated byte length"/>
+        <column xsi:type="datetime" name="generated_at" nullable="false" comment="Generated at UTC"/>
+        <constraint xsi:type="primary" referenceId="PRIMARY"><column name="export_id"/></constraint>
+        <index referenceId="KRAMKIT_PROFIT_EXPORT_STORE_ID_EXPORT_ID" indexType="btree">
+            <column name="store_id"/><column name="export_id"/>
+        </index>
+    </table>
+</schema>

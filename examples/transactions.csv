@@ -1,0 +1,5 @@
+day,currency,amount,external_id
+2026-01-15,EUR,2.250000,txn_ExampleA
+2026-01-15,EUR,1.500000,txn_ExampleB
+2026-01-15,USD,2.350000,txn_ExampleC
+2026-01-16,EUR,-0.125000,txn_ExampleD

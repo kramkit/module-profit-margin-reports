@@ -1,0 +1,58 @@
+.kkpm { color: #253747; font-variant-numeric: tabular-nums; }
+.kkpm-controls { display: grid; grid-template-columns: repeat(auto-fit, minmax(21rem, 1fr)); align-items: end; gap: 1.6rem; border-bottom: 1px solid #ccd4d9; padding-bottom: 2rem; }
+.kkpm-controls label { font-weight: 600; }
+.kkpm-controls input, .kkpm-controls select { display: block; width: 100%; margin-top: .6rem; font-weight: 400; min-height: 3.4rem; }
+.kkpm-actions { display: flex; align-items: center; gap: 1.6rem; margin-top: 1rem; }
+.kkpm-scope { margin: 1.6rem 0 .6rem; }
+.kkpm-method summary { cursor: pointer; color: #075c86; }
+.kkpm-method p { max-width: 90ch; margin-top: 1rem; }
+.kkpm-report { margin: 3rem 0; }
+.kkpm-report h2 { font-size: 1.8rem; font-weight: 600; }
+.kkpm-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(18rem, 1fr)); background: #edf4f5; border-top: 3px solid #006859; margin-bottom: 1rem; }
+.kkpm-kpis div { padding: 1.6rem; }
+.kkpm-kpis dt { color: #395059; }
+.kkpm-kpis dd { font-weight: 600; font-size: 2.3rem; margin: .6rem 0 0; overflow-wrap: anywhere; }
+.kkpm-warning { border-left: 4px solid #b66a00; background: #fff6dd; padding: 1.4rem; margin: 1.5rem 0; }
+.kkpm-warning a { margin-left: .6rem; }
+.kkpm-scroll { overflow-x: auto; margin-top: 2rem; }
+.kkpm-scroll caption { text-align: left; padding-bottom: 1rem; }
+.kkpm-scroll td { white-space: nowrap; }
+.kkpm-number { text-align: right; }
+.kkpm-loss { color: #ad2316; font-weight: 700; }
+.kkpm-scroll small { display: block; font-size: 1.2rem; color: #485c6b; }
+.kkpm-layers { display: grid; grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr)); border: 1px solid #d6e2e5; margin-bottom: 1rem; }
+.kkpm-layers div { padding: 1.2rem 1.6rem; }
+.kkpm-layers dt { font-size: 1.3rem; color: #485c6b; }
+.kkpm-layers dd { font-weight: 600; font-size: 1.7rem; margin: .4rem 0 0; overflow-wrap: anywhere; }
+.kkpm-scroll .kkpm-trail { white-space: normal; }
+.kkpm-trail .kkpm-actions { align-items: baseline; margin: 0; flex-wrap: wrap; }
+.kkpm-trail details { max-width: min(90rem, 65vw); overflow-wrap: anywhere; }
+.kkpm-trail span { display: inline-block; margin: 1rem 1.5rem 0 0; }
+.kkpm-trail p { border-top: 1px solid #d6e2e5; padding-top: .7rem; }
+
+.kkpm-views { display: flex; flex-wrap: wrap; gap: 1.8rem; margin: 1.8rem 0 1.2rem; }
+.kkpm-views a { color: #075c86; font-weight: 600; border-bottom: .3rem solid transparent; padding: .6rem 0; }
+.kkpm-views [aria-current] { color: #00554a; border-color: currentColor; }
+.kkpm-target { display: flex; flex-wrap: wrap; gap: 1rem 2.5rem; align-items: baseline; border-left: .4rem solid #006859; padding: 1.5rem; background: #f0f8f6; }
+.kkpm-target strong { font-weight: 600; color: #00554a; }
+.kkpm-actions { flex-wrap: wrap; }
+
+.kkpm-compare { grid-template-columns: repeat(auto-fit, minmax(23rem, 1fr)); }
+.kkpm-compare small { display: block; margin-top: .4rem; color: #435966; }
+.kkpm-compare + h3 { margin: 2.4rem 0 1.2rem; }
+.kkpm-drivers { max-width: 95rem; margin: 1.6rem 0; }
+.kkpm-drivers div { display: grid; align-items: center; grid-template-columns: minmax(13rem, 1fr) 2fr; gap: 1rem; padding: .5rem 0; }
+.kkpm-drivers dt { font-weight: 400; }
+.kkpm-drivers dd { display: flex; align-items: center; gap: 1rem; margin: 0; }
+.kkpm-drivers strong { text-align: right; min-width: 10rem; }
+.kkpm-positive { color: #006859; }
+.kkpm-negative { color: #a33225; }
+.kkpm-drivers meter { flex: 1; min-width: 3rem; width: 100%; height: 1.7rem; color: inherit; }
+.kkpm-drivers meter::-webkit-meter-bar { background: #e9eef0; border: none; border-radius: .2rem; }
+.kkpm-drivers meter::-webkit-meter-optimum-value { background: currentColor; }
+.kkpm-drivers meter::-moz-meter-bar { background: currentColor; }
+.kkpm-changes details dl { margin: 1rem 0 0; }
+.kkpm-changes details div { display: flex; justify-content: space-between; gap: 1.5rem; margin-bottom: .5rem; }
+.kkpm-changes details dt { font-weight: 400; }
+.kkpm-changes details dd { margin: 0; }
+.kkpm-changes a + a { margin-left: 1.2rem; }

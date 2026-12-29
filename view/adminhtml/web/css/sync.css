@@ -1,0 +1,94 @@
+.kk-sync {
+    max-width: 1400px;
+}
+
+.kk-sync .kk-sync-header {
+    align-items: center;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    justify-content: space-between;
+}
+
+.kk-sync .kk-sync-header nav {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 16px;
+}
+
+.kk-sync h2,
+.kk-sync h3 {
+    font-size: 2rem;
+    margin: 0 0 8px;
+}
+
+.kk-sync .kk-sync-panel {
+    background: #fff;
+    border: 1px solid #d5d5d5;
+    margin: 20px 0;
+    padding: 20px;
+}
+
+.kk-sync .kk-sync-filters {
+    align-items: end;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px 20px;
+    margin: 16px 0;
+}
+
+.kk-sync .kk-sync-filters label {
+    display: grid;
+    font-weight: 600;
+    gap: 5px;
+}
+
+.kk-sync .kk-sync-table {
+    overflow-x: auto;
+}
+
+.kk-sync .kk-sync-table td {
+    overflow-wrap: anywhere;
+}
+
+.kk-sync .kk-sync-note {
+    color: #555;
+}
+
+.kk-sync .kk-statement summary {
+    cursor: pointer;
+    color: #075c86;
+    font-weight: 600;
+    font-size: 1.6rem;
+}
+
+.kk-sync .kk-statement textarea {
+    display: block;
+    max-width: 65rem;
+    margin: 1rem 0;
+    font-family: monospace;
+    width: 100%;
+}
+
+.kk-sync .kk-statement small {
+    display: block;
+    white-space: nowrap;
+}
+
+.kk-sync .kk-statement h3,
+.kk-sync .kk-statement p {
+    margin: 1.2rem 0;
+}
+
+.kk-sync .kk-statement-day {
+    margin-top: 2rem;
+}
+
+.kk-sync .kk-statement-day td {
+    vertical-align: top;
+}
+
+.kk-sync .kk-statement-day td ul {
+    margin: 0;
+    padding-left: 1.5rem;
+}

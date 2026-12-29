@@ -1,0 +1,382 @@
+<?php
+/** @var \KramKit\ProfitMarginReports\Block\Adminhtml\Book $block */
+/** @var \Magento\Framework\Escaper $escaper */
+$screen = $block->screen();
+$report = $screen['report'];
+$edition = $report['edition'] ?? null;
+$metrics = [
+    'lines' => __('Source lines'), 'units' => __('Net units'), 'sales' => __('Sales excluding tax'),
+    'refunds' => __('Refunds'), 'net' => __('Net merchandise'), 'revenue' => __('Revenue'),
+    'cogs' => __('Cost of goods'), 'profit' => __('Gross profit'), 'margin' => __('Gross margin (%)'),
+    'coverage' => __('Cost coverage (%)'), 'value_coverage' => __('Value coverage (%)'),
+    'missing' => __('Lines missing unit cost'), 'exposure' => __('Uncosted exposure'),
+    'shipping_income' => __('Shipping income'), 'adjustments' => __('Adjustments'),
+    'shipping_cost' => __('Shipping costs'), 'payment_cost' => __('Payment costs'),
+    'returns_cost' => __('Returns costs'), 'advertising_cost' => __('Advertising costs'),
+    'after_fulfillment' => __('Contribution before advertising'), 'contribution' => __('Contribution'),
+    'contribution_margin' => __('Contribution margin (%)'), 'unsettled' => __('Unsettled lines'),
+    'missing_costs' => __('Missing cost categories')
+];
+?>
+<div class="kkbook">
+    <div class="kkbook-intro">
+        <p><?= $escaper->escapeHtml(__(
+            'Review a saved version of your results. Refreshing creates a separate snapshot and preserves the original.'
+        )) ?></p>
+        <p>
+            <a href="<?= $escaper->escapeUrl($block->relatedUrl('report')) ?>">
+                <?= $escaper->escapeHtml(__('Open live profit report')) ?>
+            </a>
+            · <a href="<?= $escaper->escapeUrl($block->relatedUrl('sync')) ?>">
+                <?= $escaper->escapeHtml(__('Review transaction reconciliation')) ?>
+            </a>
+        </p>
+    </div>
+    <form method="get" action="<?= $escaper->escapeUrl($block->actionUrl()) ?>" class="kkbook-filters">
+        <label for="kkbook-store"><?= $escaper->escapeHtml(__('Store view')) ?></label>
+        <select name="store_id" id="kkbook-store">
+            <?php foreach ($screen['stores'] as $store): ?>
+                <option value="<?= (int)$store->getId() ?>"
+                    <?= (int)$store->getId() === $screen['store_id'] ? 'selected' : '' ?>>
+                    <?= $escaper->escapeHtml($store->getName()) ?> (<?= (int)$store->getId() ?>)
+                </option>
+            <?php endforeach ?>
+        </select>
+        <button type="submit"><?= $escaper->escapeHtml(__('Load periods')) ?></button>
+    </form>
+    <?php if ($screen['error'] !== ''): ?>
+        <p class="message message-error error" role="alert"><?= $escaper->escapeHtml($screen['error']) ?></p>
+    <?php endif ?>
+    <?php if (!$screen['error'] && $screen['can_build']): ?>
+        <section class="kkbook-panel kkbook-create" aria-labelledby="kkbook-prepare">
+            <h2 id="kkbook-prepare"><?= $escaper->escapeHtml(__('Prepare a financial period')) ?></h2>
+            <form method="post" action="<?= $escaper->escapeUrl($block->actionUrl('schedule')) ?>"
+                  class="kkbook-filters">
+                <?= /* @noEscape */ $block->getBlockHtml('formkey') ?>
+                <input type="hidden" name="store_id" value="<?= (int)$screen['store_id'] ?>">
+                <input type="hidden" name="operation" value="build">
+                <label for="kkbook-from"><?= $escaper->escapeHtml(__('From')) ?></label>
+                <input type="date" id="kkbook-from" name="from" required>
+                <label for="kkbook-to"><?= $escaper->escapeHtml(__('Through')) ?></label>
+                <input type="date" id="kkbook-to" name="to" required>
+                <button class="action-primary" type="submit"><?= $escaper->escapeHtml(__('Queue report')) ?></button>
+            </form>
+            <p><?= $escaper->escapeHtml(__(
+                'Choose up to 366 days. Magento cron processes queued reports. Reload this page to check progress.'
+            )) ?></p>
+        </section>
+    <?php endif ?>
+    <?php if ($screen['jobs']): ?>
+        <section class="kkbook-panel" aria-labelledby="kkbook-queue">
+            <h2 id="kkbook-queue"><?= $escaper->escapeHtml(__('Recent report jobs')) ?></h2>
+            <div class="kkbook-table">
+                <table class="data-grid">
+                    <thead><tr>
+                        <?php foreach ([__('Job'), __('Operation'), __('Period or snapshot'), __('Queued at (UTC)'),
+                            __('Status'), __('Result')] as $label): ?>
+                            <th scope="col"><?= $escaper->escapeHtml($label) ?></th>
+                        <?php endforeach ?>
+                    </tr></thead>
+                    <tbody>
+                    <?php foreach ($screen['jobs'] as $job): ?>
+                        <?php $target = $job['target']; ?>
+                        <tr>
+                            <td>#<?= (int)$job['job_id'] ?></td>
+                            <td><?= $escaper->escapeHtml($block->jobLabel($job['operation'])) ?></td>
+                            <td><?= $escaper->escapeHtml(isset($target['edition_id'])
+                                ? '#' . $target['edition_id'] : $target['from'] . ' – ' . $target['to']) ?></td>
+                            <td><?= $escaper->escapeHtml($job['queued_at']) ?></td>
+                            <td><?= $escaper->escapeHtml($block->jobLabel($job['status'])) ?></td>
+                            <td>
+                                <?php if ($job['result_edition_id']): ?>
+                                    <a href="<?= $escaper->escapeUrl($block->actionUrl('index', [
+                                        'store_id' => $screen['store_id'], 'id' => $job['result_edition_id']
+                                    ])) ?>"><?= $escaper->escapeHtml(__('Review #%1', $job['result_edition_id'])) ?></a>
+                                <?php elseif ($job['failure_code']): ?>
+                                    <?= $escaper->escapeHtml($block->jobLabel($job['failure_code'])) ?>
+                                <?php else: ?>
+                                    —
+                                <?php endif ?>
+                            </td>
+                        </tr>
+                    <?php endforeach ?>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+    <?php endif ?>
+    <section class="kkbook-panel" aria-labelledby="kkbook-history">
+        <h2 id="kkbook-history"><?= $escaper->escapeHtml(__('Recent snapshots for this store view')) ?></h2>
+        <?php if (!$screen['history']): ?>
+            <p><?= $escaper->escapeHtml(__(
+                'No snapshots have been built for this store view yet.'
+            )) ?></p>
+        <?php else: ?>
+            <div class="kkbook-table">
+                <table class="data-grid">
+                    <thead><tr>
+                        <?php foreach ([__('Snapshot'), __('Period'), __('Built at (UTC)'), __('Source lines'),
+                            __('State'), __('Action')] as $label): ?>
+                            <th scope="col"><?= $escaper->escapeHtml($label) ?></th>
+                        <?php endforeach ?>
+                    </tr></thead>
+                    <tbody>
+                    <?php foreach ($screen['history'] as $entry): ?>
+                        <tr>
+                            <td><?= (int)$entry['edition_id'] ?></td>
+                            <td><?= $escaper->escapeHtml($entry['from_day'] . ' – ' . $entry['to_day']) ?></td>
+                            <td><?= $escaper->escapeHtml($entry['built_at']) ?></td>
+                            <td><?= (int)$entry['lines'] ?></td>
+                            <td><?= $escaper->escapeHtml($block->stateLabel($entry['state'])) ?></td>
+                            <td><a href="<?= $escaper->escapeUrl($block->actionUrl('index', [
+                                'store_id' => $screen['store_id'], 'id' => (int)$entry['edition_id']
+                            ])) ?>"><?= $escaper->escapeHtml(__('Review snapshot')) ?></a></td>
+                        </tr>
+                    <?php endforeach ?>
+                    </tbody>
+                </table>
+            </div>
+        <?php endif ?>
+    </section>
+    <?php if ($edition): ?>
+        <?php
+        $selection = [
+            'store_id' => $screen['store_id'], 'id' => (int)$edition['edition_id'],
+            'group' => $report['group'], 'sku' => $report['sku']
+        ];
+        $after = $block->getRequest()->getParam('after', '0');
+        $after = is_string($after) && ctype_digit($after) ? (int)$after : 0;
+        ?>
+        <section class="kkbook-panel" aria-labelledby="kkbook-snapshot">
+            <h2 id="kkbook-snapshot"><?= $escaper->escapeHtml(__('Snapshot #%1', $edition['edition_id'])) ?></h2>
+            <?php if ($screen['can_build']): ?>
+                <form method="post" action="<?= $escaper->escapeUrl($block->actionUrl('schedule')) ?>"
+                      class="kkbook-filters">
+                    <?= /* @noEscape */ $block->getBlockHtml('formkey') ?>
+                    <input type="hidden" name="store_id" value="<?= (int)$edition['store_id'] ?>">
+                    <input type="hidden" name="id" value="<?= (int)$edition['edition_id'] ?>">
+                    <input type="hidden" name="operation" value="refresh">
+                    <button type="submit"><?= $escaper->escapeHtml(__('Queue refresh')) ?></button>
+                    <span><?= $escaper->escapeHtml(__('Keep this snapshot and recalculate changed groups.')) ?></span>
+                </form>
+            <?php endif ?>
+            <?php if ($edition['parent_id'] !== null): ?>
+                <h3><?= $escaper->escapeHtml(__('Changes since snapshot #%1', $edition['parent_id'])) ?></h3>
+                <p><?= $escaper->escapeHtml(__(
+                    'Recalculated %1 document groups and reused %2 verified groups.',
+                    $edition['built_parts'],
+                    $edition['reused_parts']
+                )) ?></p>
+                <div class="kkbook-table">
+                    <table class="data-grid">
+                        <thead><tr>
+                            <th scope="col"><?= $escaper->escapeHtml(__('Currency')) ?></th>
+                            <?php foreach (array_keys(reset($screen['changes']) ?: []) as $field): ?>
+                                <th scope="col"><?= $escaper->escapeHtml($metrics[$field]) ?></th>
+                            <?php endforeach ?>
+                        </tr></thead>
+                        <tbody>
+                        <?php foreach ($screen['changes'] as $code => $changes): ?>
+                            <tr>
+                                <th scope="row"><?= $escaper->escapeHtml($code) ?></th>
+                                <?php foreach ($changes as $amount): ?>
+                                    <td><?= $escaper->escapeHtml($amount ?? '—') ?></td>
+                                <?php endforeach ?>
+                            </tr>
+                        <?php endforeach ?>
+                        </tbody>
+                    </table>
+                </div>
+            <?php endif ?>
+            <dl class="kkbook-details">
+                <dt><?= $escaper->escapeHtml(__('Store view ID')) ?></dt><dd><?= (int)$edition['store_id'] ?></dd>
+                <dt><?= $escaper->escapeHtml(__('Period')) ?></dt>
+                <dd><?= $escaper->escapeHtml($edition['from_day'] . ' – ' . $edition['to_day']) ?></dd>
+                <dt><?= $escaper->escapeHtml(__('Period timezone')) ?></dt>
+                <dd><?= $escaper->escapeHtml($edition['timezone']) ?></dd>
+                <dt><?= $escaper->escapeHtml(__('Built at (UTC)')) ?></dt>
+                <dd><?= $escaper->escapeHtml($edition['built_at']) ?></dd>
+                <dt><?= $escaper->escapeHtml(__('State')) ?></dt>
+                <dd><?= $escaper->escapeHtml($block->stateLabel($edition['state'])) ?></dd>
+                <dt><?= $escaper->escapeHtml(__('Source lines / distinct SKUs')) ?></dt>
+                <dd><?= (int)$edition['lines'] ?> / <?= (int)$edition['sku_count'] ?></dd>
+                <dt><?= $escaper->escapeHtml(__('Ledger checkpoint')) ?></dt><dd><?= (int)$edition['ledger_id'] ?></dd>
+                <dt><?= $escaper->escapeHtml(__('Snapshot digest')) ?></dt>
+                <dd><code><?= $escaper->escapeHtml($edition['digest']) ?></code></dd>
+                <?php if ($edition['state'] === 'closed'): ?>
+                    <dt><?= $escaper->escapeHtml(__('Approved by')) ?></dt>
+                    <dd><?= $escaper->escapeHtml((string)$edition['approved_by']) ?></dd>
+                    <dt><?= $escaper->escapeHtml(__('Closed at (UTC)')) ?></dt>
+                    <dd><?= $escaper->escapeHtml((string)$edition['closed_at']) ?></dd>
+                    <dt><?= $escaper->escapeHtml(__('Approval note')) ?></dt>
+                    <dd><?= $escaper->escapeHtml((string)$edition['note']) ?></dd>
+                <?php endif ?>
+            </dl>
+            <h3><?= $escaper->escapeHtml(__('Whole snapshot totals by base currency')) ?></h3>
+            <p><?= $escaper->escapeHtml(__(
+                'Totals cover the entire snapshot, including when a SKU filter or another page is selected.'
+            )) ?></p>
+            <p><?= $escaper->escapeHtml(__(
+                'A dash or unavailable contribution indicates missing evidence.'
+            )) ?></p>
+            <div class="kkbook-totals">
+                <?php foreach ($edition['totals'] as $currency => $totals): ?>
+                    <div>
+                        <h3><?= $escaper->escapeHtml($currency) ?></h3>
+                        <dl class="kkbook-details">
+                            <?php foreach ($metrics as $field => $label): ?>
+                                <dt><?= $escaper->escapeHtml($label) ?></dt>
+                                <dd><?= $escaper->escapeHtml($totals[$field] ?? __('Unavailable')) ?></dd>
+                            <?php endforeach ?>
+                        </dl>
+                    </div>
+                <?php endforeach ?>
+            </div>
+        </section>
+        <section class="kkbook-panel" aria-labelledby="kkbook-rows">
+            <h2 id="kkbook-rows"><?= $escaper->escapeHtml(__('Browse frozen rows')) ?></h2>
+            <form method="get" action="<?= $escaper->escapeUrl($block->actionUrl()) ?>" class="kkbook-filters">
+                <input type="hidden" name="store_id" value="<?= (int)$screen['store_id'] ?>">
+                <input type="hidden" name="id" value="<?= (int)$edition['edition_id'] ?>">
+                <label for="kkbook-group"><?= $escaper->escapeHtml(__('Group by')) ?></label>
+                <select name="group" id="kkbook-group">
+                    <option value="day" <?= $report['group'] === 'day' ? 'selected' : '' ?>>
+                        <?= $escaper->escapeHtml(__('Day')) ?>
+                    </option>
+                    <option value="sku" <?= $report['group'] === 'sku' ? 'selected' : '' ?>>
+                        <?= $escaper->escapeHtml(__('SKU')) ?>
+                    </option>
+                </select>
+                <label for="kkbook-sku"><?= $escaper->escapeHtml(__('Exact SKU')) ?></label>
+                <input type="text" name="sku" id="kkbook-sku" maxlength="255"
+                       value="<?= $escaper->escapeHtmlAttr($report['sku']) ?>">
+                <button type="submit"><?= $escaper->escapeHtml(__('Apply filters')) ?></button>
+            </form>
+            <p><?= $escaper->escapeHtml(__(
+                'Up to 50 rows per page. Amounts in different currencies remain separate.'
+            )) ?></p>
+            <?php if (!$report['rows']): ?>
+                <p><?= $escaper->escapeHtml(__('No rows match this selection.')) ?></p>
+            <?php else: ?>
+                <div class="kkbook-table" tabindex="0">
+                    <table class="data-grid">
+                        <thead><tr>
+                            <th scope="col">
+                                <?= $escaper->escapeHtml($report['group'] === 'sku' ? __('SKU') : __('Day')) ?>
+                            </th>
+                            <th scope="col"><?= $escaper->escapeHtml(__('Currency')) ?></th>
+                            <?php foreach ($metrics as $label): ?>
+                                <th scope="col"><?= $escaper->escapeHtml($label) ?></th>
+                            <?php endforeach ?>
+                        </tr></thead>
+                        <tbody>
+                        <?php foreach ($report['rows'] as $row): ?>
+                            <tr>
+                                <th scope="row"><?= $escaper->escapeHtml($row['key']) ?></th>
+                                <td><?= $escaper->escapeHtml($row['currency']) ?></td>
+                                <?php foreach ($metrics as $field => $label): ?>
+                                    <td><?= $escaper->escapeHtml($row[$field] ?? __('Unavailable')) ?></td>
+                                <?php endforeach ?>
+                            </tr>
+                        <?php endforeach ?>
+                        </tbody>
+                    </table>
+                </div>
+            <?php endif ?>
+            <div class="kkbook-actions">
+                <?php if ($after > 0): ?>
+                    <a href="<?= $escaper->escapeUrl($block->actionUrl('index', $selection)) ?>">
+                        <?= $escaper->escapeHtml(__('First page')) ?>
+                    </a>
+                <?php endif ?>
+                <?php if ($report['next'] !== null): ?>
+                    <a href="<?= $escaper->escapeUrl($block->actionUrl('index', $selection + [
+                        'after' => (int)$report['next']
+                    ])) ?>"><?= $escaper->escapeHtml(__('Next page')) ?></a>
+                <?php endif ?>
+                <?php if ($screen['can_export']): ?>
+                    <a href="<?= $escaper->escapeUrl($block->actionUrl('export', $selection + ['after' => $after])) ?>">
+                        <?= $escaper->escapeHtml(__('Export this page (CSV)')) ?>
+                    </a>
+                <?php endif ?>
+            </div>
+            <p><?= $escaper->escapeHtml(__(
+                'Use the CLI export action to stream every page of the snapshot.'
+            )) ?></p>
+        </section>
+        <section class="kkbook-panel" aria-labelledby="kkbook-approval">
+            <h2 id="kkbook-approval"><?= $escaper->escapeHtml(__('Financial approval')) ?></h2>
+            <p><?= $escaper->escapeHtml(__(
+                'Closing rechecks matching transaction statements and unchanged source data.'
+            )) ?></p>
+            <p><?= $escaper->escapeHtml(__(
+                'Changed evidence, overlapping closes and current or future periods are refused.'
+            )) ?></p>
+            <?php if (!empty($edition['required_days'])): ?>
+                <h3><?= $escaper->escapeHtml(__('Required transaction statement days')) ?></h3>
+                <ul>
+                    <?php foreach ($edition['required_days'] as $provider => $days): ?>
+                        <li><?= $escaper->escapeHtml($provider . ': ' . implode(', ', $days)) ?></li>
+                    <?php endforeach ?>
+                </ul>
+            <?php endif ?>
+            <?php if ($edition['state'] === 'closed'): ?>
+                <p><?= $escaper->escapeHtml(__(
+                    'This period is already closed. Its approval details are shown above.'
+                )) ?></p>
+            <?php elseif (!$screen['eligible']): ?>
+                <p><?= $escaper->escapeHtml(__(
+                    'Prepare a complete past-period snapshot and reconcile required statements before approval.'
+                )) ?></p>
+            <?php elseif (!$screen['can_close']): ?>
+                <p><?= $escaper->escapeHtml(__(
+                    'Financial period closing permission is required to approve this snapshot.'
+                )) ?></p>
+            <?php else: ?>
+                <p><?= $escaper->escapeHtml(__(
+                    'Review the store, dates, digest and totals. Queue large approvals to avoid timeouts.'
+                )) ?></p>
+                <p><?= $escaper->escapeHtml(__('Approval can take several minutes.')) ?></p>
+                <form method="post" action="<?= $escaper->escapeUrl($block->actionUrl('close')) ?>"
+                      class="kkbook-approval">
+                    <?= /* @noEscape */ $block->getBlockHtml('formkey') ?>
+                    <input type="hidden" name="store_id" value="<?= (int)$edition['store_id'] ?>">
+                    <input type="hidden" name="id" value="<?= (int)$edition['edition_id'] ?>">
+                    <input type="hidden" name="digest" value="<?= $escaper->escapeHtmlAttr($edition['digest']) ?>">
+                    <label for="kkbook-note"><?= $escaper->escapeHtml(__('Approval note (required)')) ?></label>
+                    <textarea id="kkbook-note" name="note" maxlength="255" required rows="3"></textarea>
+                    <label class="kkbook-confirm">
+                        <input type="checkbox" name="confirm" value="1" required>
+                        <?= $escaper->escapeHtml(__(
+                            'I reviewed this exact snapshot and approve closing its financial period.'
+                        )) ?>
+                    </label>
+                    <button class="action-primary" type="submit">
+                        <?= $escaper->escapeHtml(__('Approve and close financial period')) ?>
+                    </button>
+                    <button type="submit" name="background" value="1">
+                        <?= $escaper->escapeHtml(__('Queue approval and close')) ?>
+                    </button>
+                </form>
+            <?php endif ?>
+        </section>
+    <?php endif ?>
+    <details class="kkbook-panel">
+        <summary><?= $escaper->escapeHtml(__('Prepare and reconcile with the CLI')) ?></summary>
+        <p><?= $escaper->escapeHtml(__(
+            'Run from the Magento root. Replace the example store, dates and private statement path.'
+        )) ?></p>
+        <pre><code>php bin/magento kramkit:profit:book --action=build --store=1 --from=YYYY-MM-DD --to=YYYY-MM-DD
+php bin/magento kramkit:profit:book --action=verify --store=1 --provider=stripe \
+  --file=/private/transactions.csv --actor=finance</code></pre>
+        <p><?= $escaper->escapeHtml(__(
+            'For large periods, use the reviewed ID and digest with a close reference.'
+        )) ?></p>
+        <pre><code>php bin/magento kramkit:profit:book --action=close --store=1 --id=SNAPSHOT_ID \
+  --digest=REVIEWED_DIGEST --actor=finance --note="Reviewed transactions and costs"</code></pre>
+        <p><?= $escaper->escapeHtml(__(
+            'Snapshots do not refresh automatically. Rebuild after correcting costs or source data.'
+        )) ?></p>
+        <p><?= $escaper->escapeHtml(__('A stale snapshot cannot be closed.')) ?></p>
+    </details>
+</div>

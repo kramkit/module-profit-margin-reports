@@ -1,0 +1,25 @@
+.kkbook { max-width: 150rem; }
+.kkbook-intro { margin-bottom: 2rem; }
+.kkbook-panel { border: 1px solid #d6d6d6; margin: 2rem 0; padding: 2rem; }
+.kkbook-panel h2 { margin-top: 0; }
+.kkbook-filters, .kkbook-actions { align-items: center; display: flex; flex-wrap: wrap; gap: 1.2rem; margin: 1.5rem 0; }
+.kkbook-filters input, .kkbook-filters select { max-width: 100%; }
+.kkbook-table { max-width: 100%; overflow-x: auto; }
+.kkbook-table th, .kkbook-table td { min-width: 10rem; }
+.kkbook-details { display: grid; gap: .6rem 1.5rem; grid-template-columns: minmax(15rem, 24rem) minmax(0, 1fr); }
+.kkbook-details dt { font-weight: 600; }
+.kkbook-details dd { margin: 0; overflow-wrap: anywhere; }
+.kkbook-totals { display: grid; gap: 2rem; grid-template-columns: repeat(auto-fit, minmax(32rem, 1fr)); }
+.kkbook-approval { display: grid; gap: 1.2rem; max-width: 80rem; }
+.kkbook-approval textarea { width: 100%; }
+.kkbook-confirm { align-items: start; display: flex; gap: 1rem; }
+.kkbook-approval button { justify-self: start; }
+.kkbook pre { background: #f5f5f5; overflow-x: auto; padding: 1.5rem; white-space: pre; }
+.kkbook summary { cursor: pointer; font-weight: 600; }
+@media (max-width: 767px) {
+    .kkbook-panel { padding: 1.2rem; }
+    .kkbook-details { grid-template-columns: 1fr; }
+    .kkbook-details dd { margin-bottom: .8rem; }
+    .kkbook-totals { grid-template-columns: 1fr; }
+    .kkbook-filters { align-items: stretch; flex-direction: column; }
+}
